@@ -812,7 +812,7 @@ function initApp() {
                         <div class="config-module-header">
                             <div class="config-module-title">${escapeHtml(moduleName)}</div>
                             <div class="config-header-actions">
-                                <button type="button" class="btn-secondary btn-small" data-config-action="open-add-config" data-module-name="${escapeHtml(moduleName)}" data-thread-name="">Add config</button>
+                                <button type="button" class="btn-secondary btn-small" data-config-action="open-add-config" data-module-name="${escapeHtml(module?.name || moduleName)}" data-thread-name="">Add config</button>
                                 <button type="button" class="btn-danger btn-small" data-config-action="delete-module" data-module-name="${escapeHtml(moduleName)}" ${configState.pendingMutation === `module-delete:${moduleName}` ? 'disabled' : ''}>${configState.pendingMutation === `module-delete:${moduleName}` ? '<span class="config-spinner"></span>Deleting...' : 'Delete module'}</button>
                             </div>
                         </div>
@@ -1092,19 +1092,11 @@ function initApp() {
         };
 
         try {
-            if (addConfigContext.threadName) {
-                await apiRequestJson(`/api/instances/${encodeURIComponent(inst.id)}/configs`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ configs: [entry] })
-                });
-            } else {
-                await apiRequestJson(`/api/instances/${encodeURIComponent(inst.id)}/modules/config`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(entry)
-                });
-            }
+            await apiRequestJson(`/api/instances/${encodeURIComponent(inst.id)}/configs`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ configs: [entry] })
+            });
             closeAddConfigModal();
             await loadConfigs(true);
             setConfigBanner(`Config "${key}" added`, 'success');
