@@ -20,9 +20,12 @@ public class ModuleDefinition {
     private LocalDateTime updated;
     private List<ConfigDefinition> configs = new ArrayList<>();
 
-    public ModuleDefinition(String name, String time, String conditions) {
+    public ModuleDefinition(String name, String time, String conditions,
+                            LocalDateTime createdOn, LocalDateTime updated) {
         this.name = name;
         this.time = time;
         this.conditions = conditions;
+        this.createdOn = createdOn;
+        this.updated = updated;
     }
 }

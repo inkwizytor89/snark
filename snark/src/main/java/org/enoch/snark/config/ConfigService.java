@@ -28,6 +28,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.time.LocalDateTime;
+import static org.enoch.common.config.ConfigDefinition.CONDITIONS;
+import static org.enoch.common.config.ConfigDefinition.TIME;
+import static org.enoch.common.config.ThreadDefinition.MAIN;
 
 @Component
 @RequiredArgsConstructor
@@ -156,51 +159,24 @@ public class ConfigService implements ApplicationRunner {
 
     @Transactional(readOnly = true)
     public List<ModuleDefinition> listModuleDefinitions() {
-        List<ThreadEntity> threads = threadRepository.findAllWithModule();
-        final List<ThreadEntity> moduleThreads = threads == null ? List.of() : threads;
-        List<ThreadDefinition> available = ThreadType.availableDefinitions();
+        List<ModuleEntity> modules = moduleRepository.findAll();
+        return (modules == null ? List.<ModuleEntity>of() : modules).stream()
+                .map(this::buildModuleDefinition)
+                .toList();
+    }
 
-        return moduleRepository.findAll().stream().map(module -> {
-            ModuleDefinition definition = new ModuleDefinition(module.name, module.time, module.conditions);
-            definition.setCreatedOn(module.createdOn);
-            definition.setUpdated(module.updated);
+    private ModuleDefinition buildModuleDefinition(ModuleEntity module) {
+        ModuleDefinition definition = new ModuleDefinition(module.name, module.time, module.conditions, module.createdOn, module.updated);
 
-            java.util.LinkedHashMap<String, ConfigDefinition> configs = new java.util.LinkedHashMap<>();
-            configs.put("time", new ConfigDefinition("time", module.time, false,
-                    "Schedule controlling when the module can run."));
-            configs.put("conditions", new ConfigDefinition("conditions", module.conditions, false,
-                    "Conditions that must be satisfied before the module can run."));
+        Map<String, ConfigDefinition> configs = new java.util.LinkedHashMap<>();
+        configs.put(TIME, ConfigDefinition.time(module.time));
+        configs.put(CONDITIONS, ConfigDefinition.conditions(module.conditions));
 
-            ThreadEntity mainThread = moduleThreads.stream()
-                    .filter(thread -> thread.module != null
-                            && module.name.equals(thread.module.name)
-                            && "main".equals(thread.name))
-                    .findFirst()
-                    .orElse(null);
-            if (mainThread != null && mainThread.configs != null) {
-                for (ConfigEntity mainConfig : mainThread.configs) {
-                    if (mainConfig == null || mainConfig.key == null || mainConfig.key.isBlank()) {
-                        continue;
-                    }
-                    ConfigDefinition template = available.stream()
-                            .filter(templateDefinition -> templateDefinition.getConfigs() != null)
-                            .flatMap(templateDefinition -> templateDefinition.getConfigs().stream())
-                            .filter(config -> mainConfig.key.equals(config.getKey()))
-                            .findFirst()
-                            .orElse(null);
-                    ConfigDefinition config = new ConfigDefinition(
-                            mainConfig.key,
-                            mainConfig.value,
-                            template == null ? String.class : template.getType(),
-                            false,
-                            template == null ? "" : template.getDescription());
-                    configs.put(mainConfig.key, config);
-                }
-            }
+        threadRepository.findConfigsByModuleAndName(module, MAIN)
+                .forEach(config -> configs.put(config.key, new ConfigDefinition(config.key, config.value, false, "")));
 
-            definition.setConfigs(new ArrayList<>(configs.values()));
-            return definition;
-        }).toList();
+        definition.setConfigs(new ArrayList<>(configs.values()));
+        return definition;
     }
 
     @Transactional
@@ -213,22 +189,15 @@ public class ConfigService implements ApplicationRunner {
         ModuleEntity module = moduleRepository.findByName(term.getModule())
                 .orElseGet(() -> moduleRepository.save(new ModuleEntity(term.getModule())));
         switch (term.getKey()) {
-            case "time" -> module.time = term.getValue();
-            case "conditions" -> module.conditions = term.getValue();
+            case TIME -> module.time = term.getValue();
+            case CONDITIONS -> module.conditions = term.getValue();
             default -> throw new IllegalArgumentException("Unsupported module configuration key: " + term.getKey());
         }
         module.updated = LocalDateTime.now();
         moduleRepository.save(module);
 
-        ModuleDefinition definition = new ModuleDefinition(module.name, module.time, module.conditions);
-        definition.setCreatedOn(module.createdOn);
-        definition.setUpdated(module.updated);
-        definition.setConfigs(List.of(
-                new ConfigDefinition("time", module.time, false,
-                        "Schedule controlling when the module can run."),
-                new ConfigDefinition("conditions", module.conditions, false,
-                        "Conditions that must be satisfied before the module can run.")
-        ));
+        ModuleDefinition definition = new ModuleDefinition(module.name, module.time, module.conditions, module.createdOn, module.updated);
+        definition.setConfigs(List.of(ConfigDefinition.time(module.time), ConfigDefinition.conditions(module.conditions)));
         return definition;
     }
 

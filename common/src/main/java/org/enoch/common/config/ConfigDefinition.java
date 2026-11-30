@@ -12,6 +12,8 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class ConfigDefinition {
+    public static final String TIME = "time";
+    public static final String CONDITIONS = "conditions";
     private String module;
     private String thread;
     private String key;
@@ -47,5 +49,15 @@ public class ConfigDefinition {
             String description
     ) {
         this(null, null, key, value, type, temporary, description);
+    }
+
+    public static ConfigDefinition time(String timeValue) {
+        return new ConfigDefinition(TIME, timeValue, false,
+                "Schedule controlling when the module can run.");
+    }
+
+    public static ConfigDefinition conditions(String conditionsValue) {
+        return new ConfigDefinition(CONDITIONS, conditionsValue, false,
+                "Conditions that must be satisfied before the module can run.");
     }
 }

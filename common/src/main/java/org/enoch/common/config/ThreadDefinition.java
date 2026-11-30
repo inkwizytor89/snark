@@ -14,6 +14,8 @@ import java.util.List;
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ThreadDefinition {
+    public static final String MAIN = "main";
+
     @JsonAlias("thread")
     private String name;
     private String module;

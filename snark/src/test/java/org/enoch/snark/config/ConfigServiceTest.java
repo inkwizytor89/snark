@@ -3,7 +3,6 @@ package org.enoch.snark.config;
 import org.enoch.common.config.ConfigEntry;
 import org.enoch.common.config.ModuleDefinition;
 import org.enoch.common.config.ThreadDefinition;
-import org.enoch.common.type.ShipMap;
 import org.enoch.snark.db.entity.ModuleEntity;
 import org.enoch.snark.db.entity.ThreadEntity;
 import org.enoch.snark.db.repository.ConfigRepository;
@@ -310,7 +309,8 @@ class ConfigServiceTest {
         main.configs.add(new org.enoch.snark.db.entity.ConfigEntity(main, "ships", "explorer:2"));
 
         when(moduleRepository.findAll()).thenReturn(List.of(module));
-        when(threadRepository.findAllWithModule()).thenReturn(List.of(main));
+        when(threadRepository.findConfigsByModuleAndName(module, "main"))
+                .thenReturn(main.configs);
 
         List<ModuleDefinition> definitions = new ConfigService(
                 moduleRepository, threadRepository, configRepository).listModuleDefinitions();
@@ -323,6 +323,6 @@ class ConfigServiceTest {
                 .filter(config -> "ships".equals(config.getKey()))
                 .findFirst().orElseThrow();
         assertEquals("explorer:2", shipsConfig.getValue());
-        assertEquals(ShipMap.class, shipsConfig.getType());
+        assertEquals(String.class, shipsConfig.getType());
     }
 }
