@@ -59,6 +59,10 @@ function initApp() {
         window.ConfigModalRegistry.register('String', window.StringModal);
         window.ConfigModalRegistry.register('java.lang.String', window.StringModal);
     }
+    if (window.ConfigModalRegistry && window.CoordinateModal) {
+        window.ConfigModalRegistry.register('Coordinate', window.CoordinateModal);
+        window.ConfigModalRegistry.register('org.enoch.common.type.Coordinate', window.CoordinateModal);
+    }
     if (window.ConfigModalRegistry && window.ShipModal) {
         window.ConfigModalRegistry.register('ShipsMap', window.ShipModal);
         window.ConfigModalRegistry.register('ShipMap', window.ShipModal);
@@ -2247,6 +2251,9 @@ function initApp() {
                     window.ConfigModalRegistry.open(config.type, {
                         key: config.key,
                         value: currentValue,
+                        type: config.type,
+                        typeLabel: getConfigTypeLabel(config.type),
+                        instanceId: selectedInstance || configState.instanceId,
                         onConfirm: (newValue) => {
                             const input = instanceDetails.querySelector(`[data-config-input="${CSS.escape(rowKey)}"]`);
                             if (input) {
@@ -2275,6 +2282,9 @@ function initApp() {
                     window.ConfigModalRegistry.open(config.type, {
                         key: config.key,
                         value: input.value,
+                        type: config.type,
+                        typeLabel: getConfigTypeLabel(config.type),
+                        instanceId: selectedInstance || configState.instanceId,
                         onConfirm: (newValue) => {
                             input.value = newValue;
                         }

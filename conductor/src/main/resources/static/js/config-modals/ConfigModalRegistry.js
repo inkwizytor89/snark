@@ -22,8 +22,10 @@ window.ConfigModalRegistry = (() => {
             || normalized === 'java.lang.String'
             || normalized.endsWith('.String');
         const isShipMap = normalized.toLowerCase().includes('shipmap') || normalized.toLowerCase().includes('shipsmap');
+        const isCoordinate = normalized.toLowerCase().includes('coordinate');
         const modal = modals.get(normalized)
             || (isString ? modals.get('String') : null)
+            || (isCoordinate ? modals.get('Coordinate') : null)
             || (isShipMap ? modals.get('ShipMap') : null);
 
         if (modal) {

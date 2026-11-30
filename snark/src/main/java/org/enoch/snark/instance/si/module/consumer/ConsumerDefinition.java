@@ -4,6 +4,7 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.common.type.Coordinate;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.instance.service.CoordinateExpressionService;
 import org.enoch.snark.config.ThreadConfig;
@@ -70,7 +71,7 @@ public class ConsumerDefinition implements ThreadConfig {
 
     public static ThreadDefinition threadDefinition() {
         List<ConfigDefinition> configs = new ArrayList<>();
-        configs.add(new ConfigDefinition(SOURCE, CoordinateExpressionService.NONE, false,
+        configs.add(new ConfigDefinition(SOURCE, CoordinateExpressionService.NONE, Coordinate.class, false,
                 "Colony coordinate expression used to open fleet dispatch pages when the consumer starts."));
         configs.add(new ConfigDefinition(URL, null, false,
                 "Game URL used to start the browser session."));

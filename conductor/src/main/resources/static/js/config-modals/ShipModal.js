@@ -25,7 +25,7 @@ window.ShipModal = (() => {
     function open(context) {
         activeContext = context;
         const values = parseValue(context.value);
-        document.getElementById('configShipModalTitle').textContent = context.key || 'Ship configuration';
+        document.getElementById('configShipModalTitle').textContent = `${context.key || 'Ship configuration'} - ${context.typeLabel || 'Ships'}`;
         const fields = document.getElementById('configShipModalFields');
         fields.replaceChildren();
 

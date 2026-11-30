@@ -183,6 +183,41 @@ public class InstanceThreadConfigurationService {
                 config == null || config.getKey() == null || config.getKey().isBlank());
     }
 
+    public List<String> fetchCoordinateFunctions(String instanceId) {
+        if (workerSocketHandler.getRegisteredSessionId(instanceId) == null) {
+            throw new RuntimeException("Instance is offline");
+        }
+        int port = WorkerRestPortResolver.resolve(instanceId);
+        try {
+            URI uri = URI.create("http://127.0.0.1:" + port
+                    + "/api/internal/configurations/coordinate-functions?instanceId="
+                    + java.net.URLEncoder.encode(instanceId, "UTF-8"));
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .timeout(java.time.Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = HttpClient.newHttpClient().send(
+                    request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new RuntimeException("Worker coordinate functions REST returned HTTP " + response.statusCode());
+            }
+            Map<String, Object> payload = objectMapper.readValue(response.body(), new TypeReference<>() {});
+            if (!instanceId.equals(payload.get("instanceId"))) {
+                throw new RuntimeException("Worker coordinate functions REST returned a different instance ID");
+            }
+            Object functions = payload.get("functions");
+            if (!(functions instanceof List<?> values)) {
+                return List.of();
+            }
+            return values.stream().map(String::valueOf).toList();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Worker coordinate functions REST request interrupted", e);
+        } catch (Exception e) {
+            throw new RuntimeException("Worker coordinate functions REST request failed: " + e.getMessage(), e);
+        }
+    }
+
     public List<ModuleDefinition> getModules(String instanceId) {
         return modulesByInstance.getOrDefault(instanceId, List.of());
     }

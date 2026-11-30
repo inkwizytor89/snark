@@ -3,6 +3,7 @@ package org.enoch.snark.instance.si.module.fleet;
 import lombok.Data;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.common.type.Coordinate;
 import org.enoch.common.time.Duration;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.instance.model.to.Resources;
@@ -135,7 +136,7 @@ public class FleetDefinition implements ThreadConfig {
 
     public static ThreadDefinition threadDefinition() {
         List<ConfigDefinition> configs = new ArrayList<>();
-        configs.add(new ConfigDefinition(SOURCE, "", false,
+        configs.add(new ConfigDefinition(SOURCE, "", Coordinate.class, false,
                 "Source coordinate expression that defines from which colonies fleets are dispatched."));
         configs.add(new ConfigDefinition(TARGET, "", false,
                 "Target coordinate expression used by the fleet plan."));

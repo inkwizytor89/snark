@@ -2,6 +2,7 @@ package org.enoch.snark.config;
 
 import org.enoch.common.config.ModuleDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.snark.expression.FunctionRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +34,17 @@ public class WorkerConfigurationController {
         List<ModuleDefinition> modules = configService.listModuleDefinitions();
         List<String> availableTypes = ThreadType.availableTypes();
         return new WorkerConfigurationResponse(this.instanceId, definitions, modules, availableTypes);
+    }
+
+    @GetMapping("/coordinate-functions")
+    public CoordinateFunctionsResponse getCoordinateFunctions(@RequestParam(required = false) String instanceId) {
+        if (instanceId != null && !instanceId.isBlank() && !this.instanceId.equals(instanceId)) {
+            throw new IllegalArgumentException("Instance ID mismatch");
+        }
+        return new CoordinateFunctionsResponse(this.instanceId, FunctionRegistry.coordinateFunctionNames());
+    }
+
+    public record CoordinateFunctionsResponse(String instanceId, List<String> functions) {
     }
 
     public record WorkerConfigurationResponse(

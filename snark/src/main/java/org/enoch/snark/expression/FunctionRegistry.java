@@ -35,6 +35,16 @@ import java.util.Map;
 @Slf4j
 public class FunctionRegistry {
 
+    public static List<String> coordinateFunctionNames() {
+        return List.of(
+                "all_planets", "planets", "all_moons", "moons", "all", "none",
+                "allPositionsFunc", "all_positions", "swap", "farm", "next", "prev",
+                "space", "swapStr", "swapFunc", "spaceStr", "spaceFunc", "cacheKey",
+                "cache_key", "eventFleetFilter", "event_fleet_filter", "first",
+                "endingPlanet"
+        );
+    }
+
     /**
      * Register all available SpEL functions.
      *

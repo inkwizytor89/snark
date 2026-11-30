@@ -221,6 +221,31 @@
         </div>
     </div>
 
+    <div id="configCoordinateModal" class="modal-overlay" hidden>
+        <div class="modal-card config-coordinate-modal-card" role="dialog" aria-modal="true" aria-labelledby="configCoordinateModalTitle">
+            <h3 id="configCoordinateModalTitle">Coordinate configuration</h3>
+            <form id="configCoordinateModalForm">
+                <div id="configCoordinateModalFeedback" class="config-feedback" hidden></div>
+                <div class="config-coordinate-fields">
+                    <label class="placeholder-field">
+                        <span>Expression</span>
+                        <input type="text" id="configCoordinateModalInput" autocomplete="off" />
+                    </label>
+                    <label class="placeholder-field">
+                        <span>Coordinate function</span>
+                        <select id="configCoordinateFunctionSelect">
+                            <option value="">Loading functions...</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="cancelConfigCoordinateModalBtn" class="btn-secondary">Cancel</button>
+                    <button type="submit" class="btn-primary">Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="configShipModal" class="modal-overlay" hidden>
         <div class="modal-card config-ship-modal-card" role="dialog" aria-modal="true" aria-labelledby="configShipModalTitle">
             <h3 id="configShipModalTitle">Ship configuration</h3>
@@ -236,6 +261,7 @@
 
     <script src="/js/config-modals/ConfigModalRegistry.js"></script>
     <script src="/js/config-modals/StringModal.js"></script>
+    <script src="/js/config-modals/CoordinateModal.js"></script>
     <script src="/js/config-modals/ShipModal.js"></script>
     <script src="/js/app.js"></script>
 </body>

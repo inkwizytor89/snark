@@ -5,7 +5,7 @@ window.StringModal = (() => {
         activeContext = context;
         const modal = document.getElementById('configStringModal');
         const input = document.getElementById('configStringModalInput');
-        document.getElementById('configStringModalTitle').textContent = context.key || 'Configuration value';
+        document.getElementById('configStringModalTitle').textContent = `${context.key || 'Configuration value'} - ${context.typeLabel || 'String'}`;
         input.value = context.value ?? '';
         modal.hidden = false;
         requestAnimationFrame(() => input.focus());

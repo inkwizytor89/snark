@@ -3,6 +3,7 @@ package org.enoch.snark.instance.si.module.expedition;
 import lombok.Data;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.type.ShipMap;
+import org.enoch.common.type.Coordinate;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.instance.model.to.ShipsMap;
@@ -55,15 +56,10 @@ public class ExpeditionDefinition implements ThreadConfig {
 
     public static ThreadDefinition threadDefinition() {
         List<ConfigDefinition> configs = new ArrayList<>();
-        configs.add(new ConfigDefinition(SOURCE, "", false,
-                "Source colony set used for expedition planning."));
-        configs.add(new ConfigDefinition(SYSTEM_SHIFT, "0", false,
-                "System offset applied to the expedition target."));
-        configs.add(new ConfigDefinition(SHIPS, DEFAULT_SHIPS_VALUE, ShipMap.class, false,
-                "Ships required for each expedition when enough ships are available."));
-        return new ThreadDefinition(THREAD_TYPE, THREAD_TYPE,
-                "Sends expeditions to distant systems and balances transport capability.",
-                configs);
+        configs.add(new ConfigDefinition(SOURCE, "", Coordinate.class, false, "Source colony set used for expedition planning."));
+        configs.add(new ConfigDefinition(SYSTEM_SHIFT, "0", false, "System offset applied to the expedition target."));
+        configs.add(new ConfigDefinition(SHIPS, DEFAULT_SHIPS_VALUE, ShipMap.class, false, "Ships required for each expedition when enough ships are available."));
+        return new ThreadDefinition(THREAD_TYPE, THREAD_TYPE, "Sends expeditions to distant systems and balances transport capability.", configs);
     }
 
     @Override

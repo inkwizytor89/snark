@@ -665,6 +665,19 @@ public class InstanceController {
         }
     }
 
+    @GetMapping("/{id}/coordinate-functions")
+    public ResponseEntity<?> getCoordinateFunctions(@PathVariable String id) throws Exception {
+        if (profileRepository.findById(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            var functions = instanceThreadConfigurationService.fetchCoordinateFunctions(id);
+            return ResponseEntity.ok(Map.of("instanceId", id, "functions", functions));
+        } catch (RuntimeException e) {
+            return mapConfigException(e);
+        }
+    }
+
     @GetMapping("/{id}/configs/definitions")
     public ResponseEntity<?> getConfigDefinitions(@PathVariable String id) throws Exception {
         InstanceProfile profile = profileRepository.findById(id).orElse(null);
