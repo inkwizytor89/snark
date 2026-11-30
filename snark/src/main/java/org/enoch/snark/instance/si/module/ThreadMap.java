@@ -50,7 +50,6 @@ public class ThreadMap extends HashMap<String, String> {
     public static final String ARRAY_SEPARATOR = ";";
     private final DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm");
 
-    public static final String DEBUG = "debug";
     public static final String COMMAND_LIMIT = "command_limit";
     public static final String DRY_RUN = "dry_run";
     public static final String RANGE = "range";

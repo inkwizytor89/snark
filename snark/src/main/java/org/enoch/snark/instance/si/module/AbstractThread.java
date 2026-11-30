@@ -146,7 +146,6 @@ public abstract class AbstractThread extends ExecutorImpl {
         String oldValue = cacheEntryRepository.getValue(key);
         if(statusName!= null && !statusName.equals(oldValue)) {
             cacheEntryRepository.setValue(key, statusName);
-            log("SET " + key + " = " + statusName + " " + container);
         }
     }
 
@@ -158,7 +157,6 @@ public abstract class AbstractThread extends ExecutorImpl {
         String value = switch (key) {
             case TIME -> threadEntity.time;
             case PAUSE -> threadEntity.pause;
-            case DEBUG -> threadEntity.debug;
             case COMMAND_LIMIT -> threadEntity.commandLimit;
             case CONDITIONS -> threadEntity.conditions;
             case NAME -> threadEntity.name;
@@ -178,18 +176,6 @@ public abstract class AbstractThread extends ExecutorImpl {
 
     public ThreadDefinition threadDefinition() {
         throw new UnsupportedOperationException("Thread definition is not provided by " + getClass().getName());
-    }
-
-    protected void log(String message) {
-        Debug.log(threadEntity, message);
-    }
-
-    protected void logList(String header, Iterable list) {
-        if(Boolean.getBoolean(threadEntity.debug)) {
-            StringBuilder stringBuilder = new StringBuilder(header + ": ");
-            list.forEach(command -> stringBuilder.append(command).append(", "));
-            log(stringBuilder.toString());
-        }
     }
 
     public Map<String, String> getNotifications() {
@@ -242,13 +228,11 @@ public abstract class AbstractThread extends ExecutorImpl {
                         command.getStatus().setIssue(STUCK_IN_QUEUE_IN_PROGRESS_AS_WAITING);
                     });
             container.updateMap(WAITING);
-            logList(container.toString(), pooledList);
         }
     }
 
     protected void setCurrentStateDescription(String state) {
         if(!state.equals(currentStateDescription)) {
-            log("Thread " + threadEntity.name + " state description: " + state);
             this.currentStateDescription = state;
         }
     }

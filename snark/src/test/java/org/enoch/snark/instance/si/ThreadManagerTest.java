@@ -87,7 +87,6 @@ class ThreadManagerTest {
     void managedDefinitionsPutThreadControlConfigsAtTheBeginning() {
         AbstractThread runningInstance = mock(AbstractThread.class);
         databaseThread.pause = "30S";
-        databaseThread.debug = "true";
         databaseThread.commandLimit = "25";
         databaseThread.conditions = "thread-condition";
 
@@ -102,15 +101,14 @@ class ThreadManagerTest {
         List<ThreadDefinition> definitions = manager.managedDefinitions();
         assertEquals(1, definitions.size());
         List<ConfigDefinition> configs = definitions.getFirst().getConfigs();
-        assertEquals(List.of("time", "pause", "debug", "command_limit", "conditions"),
-                configs.subList(0, 5).stream().map(ConfigDefinition::getKey).toList());
+        assertEquals(List.of("time", "pause", "command_limit", "conditions"),
+                configs.subList(0, 4).stream().map(ConfigDefinition::getKey).toList());
         assertEquals("30S", configs.get(1).getValue());
-        assertEquals("true", configs.get(2).getValue());
-        assertEquals("25", configs.get(3).getValue());
-        assertEquals("thread-condition", configs.get(4).getValue());
+        assertEquals("25", configs.get(2).getValue());
+        assertEquals("thread-condition", configs.get(3).getValue());
         assertEquals("database-module", definitions.getFirst().getModule());
         assertEquals("worker", definitions.getFirst().getName());
-        assertEquals("refresh", configs.get(5).getKey());
+        assertEquals("refresh", configs.get(4).getKey());
     }
 
     @Test

@@ -27,6 +27,6 @@ the module and thread structure.
 
 Configuration is identified by `module.thread.key=value`. A two-part property
 uses the default module, and a one-part property targets the `main` thread.
-Common thread settings such as `time`, `pause`, `debug`, `command_limit`, and
+Common thread settings such as `time`, `pause`, `command_limit`, and
 `conditions` are stored on the thread entity; other keys are stored as
 thread-specific configuration entries.

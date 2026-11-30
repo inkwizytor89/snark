@@ -43,7 +43,7 @@ class SnarkApplicationTests {
 		Integer commonConfigCount = jdbcTemplate.queryForObject("""
 				SELECT COUNT(*)
 				FROM config
-				WHERE "key" IN ('time', 'pause', 'debug', 'command_limit', 'conditions', 'name', 'type')
+				WHERE "key" IN ('time', 'pause', 'command_limit', 'conditions', 'name', 'type')
 				""", Integer.class);
 
 		assertEquals(0, commonConfigCount);

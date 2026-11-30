@@ -149,7 +149,6 @@ public class DefenseThread extends AbstractThread {
         sendCommand.setHash(threadType +"_"+ source);
         sendCommand.setRunType(CRITICAL);
 
-        log("Escape from planet " + source);
         return sendCommand;
     }
 
@@ -167,7 +166,6 @@ public class DefenseThread extends AbstractThread {
         sendCommand.setHash(threadType +"_"+ source);
         sendCommand.setRunType(CRITICAL);
 
-        log("Escape from planet " + source);
         return sendCommand;
     }
 
@@ -183,7 +181,6 @@ public class DefenseThread extends AbstractThread {
         sendCommand.setHash(threadType +"_"+ source);
         sendCommand.setRunType(CRITICAL);
 
-        log("Escape from planet " + source);
         return sendCommand;
     }
 

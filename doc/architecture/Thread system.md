@@ -51,7 +51,7 @@ Each database-managed `AbstractThread` receives its corresponding `ThreadEntity`
 The entity supplies its common runtime settings, while scheduling and condition
 evaluation remain exclusively in the manager.
 
-The common `time`, `pause`, `debug`, `command_limit`, and `conditions` settings
+The common `time`, `pause`, `command_limit`, and `conditions` settings
 are columns on the database `threads` table, rather than rows in `config`.
 Module-level `time` and `conditions` are columns on `modules`. Thread `name`
 and `type` are also stored on `threads`.
@@ -85,7 +85,6 @@ These configs control all threads uniformly:
 | `time` | Schedule when thread runs (on/off or time ranges) | `on`, `09:00-18:00` |
 | `pause` | Sleep duration between loop iterations | `4S`, `10M` |
 | `type` | Thread type (for instantiation) | `consumer`, `build`, `fleet` |
-| `debug` | Enable debug logging | `true`, `false` |
 | `command_limit` | Max commands to queue per loop | `2`, `4` |
 
 ## Thread-specific configs

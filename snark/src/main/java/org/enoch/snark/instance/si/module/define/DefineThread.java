@@ -42,7 +42,7 @@ public class DefineThread extends AbstractThread {
     protected void onStep() {
         //todo on start write in debug all tables and fields
         //todo remove older als one week
-        Set<String> ignoredKeys = Set.of(MODULE, NAME, TYPE, PAUSE, TIME, DEBUG, COMMAND_LIMIT, CONDITIONS, STRATEGY);
+        Set<String> ignoredKeys = Set.of(MODULE, NAME, TYPE, PAUSE, TIME, COMMAND_LIMIT, CONDITIONS, STRATEGY);
         threadEntity.configs.stream()
                 .filter(threadConfig -> !ignoredKeys.contains(threadConfig.key))
                 .forEach(threadConfig -> {
@@ -52,12 +52,10 @@ public class DefineThread extends AbstractThread {
                                 ? Strings.EMPTY
                                 : config.getStrategy().toLowerCase();
                         if(StringUtils.isEmpty(result) && NOT_NULL_STRATEGY.equals(strategy)) {
-                            log("CacheEntry key "+threadConfig.key+" and value "+result+" - skipping for not_null strategy");
                             return;
-                        } else log("CacheEntry key "+threadConfig.key+" and value "+result);
+                        }
                         String oldValue = cacheEntryRepository.getValue(threadConfig.key);
                         if(oldValue == null || !oldValue.equals(result)) {
-                            log("set " + threadConfig.key + " = " + result + "(" + oldValue + ")");
                             cacheEntryRepository.setValue(threadConfig.key, result);
                         }
                     } catch (SQLGrammarException e) {

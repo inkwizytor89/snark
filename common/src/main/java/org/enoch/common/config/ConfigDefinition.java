@@ -14,6 +14,10 @@ import lombok.NoArgsConstructor;
 public class ConfigDefinition {
     public static final String TIME = "time";
     public static final String CONDITIONS = "conditions";
+    public static final String TYPE = "type";
+    public static final String PAUSE = "pause";
+    public static final String COMMAND_LIMIT = "command_limit";
+
     private String module;
     private String thread;
     private String key;

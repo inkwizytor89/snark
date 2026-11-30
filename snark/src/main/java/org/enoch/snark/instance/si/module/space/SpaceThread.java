@@ -59,8 +59,6 @@ public class SpaceThread extends AbstractThread {
                 .sorted(Comparator.comparingInt(a -> a.getKey().galaxy * 1000 + a.getKey().system))
                 .forEach(entry -> pushGalaxyAnalyzeCommandIfNeeded(entry, spyCoordinate));
 
-        List<AbstractCommand> commandList = container.peek();
-        logList("Pushed commands "+commandList.size(), commandList);
         spaceHash = newSpaceHash;
     }
 
@@ -80,9 +78,7 @@ public class SpaceThread extends AbstractThread {
         // TODO: Include unknown planets in the selected range that have not yet been attacked.
         if(!spyCoordinate.isEmpty() && command.getSpyPositions().isEmpty() && entry.getValue() != null) {
 
-//            log("skipping "+ entry.getKey()+" nothing to spy from "+SPY_COORDINATE+" = "+getNearestConfig(SPY_COORDINATE, "no value"));
         } else {
-//            log(command.getSystemView()+" "+command.getSpyPositions().size());
             pushCommand(command);
         }
     }
@@ -111,11 +107,6 @@ public class SpaceThread extends AbstractThread {
                     wrap);
             galaxyList.forEach(galaxyEntity -> galaxyEntityMap.put(galaxyEntity.toSystemView(), galaxyEntity));
         }
-        if(Boolean.parseBoolean(threadEntity.debug)) {
-            String spyRangesString = spacedRange.stream().map(SystemViewRange::toString).collect(Collectors.joining(", "));
-            long nullCount = galaxyEntityMap.values().stream().filter(Objects::isNull).count();
-            log(spyRangesString + " - SystemView total "+  galaxyEntityMap.size()+" in that "+ nullCount + " never checked");
-        }
         return galaxyEntityMap;
     }
 
@@ -126,7 +117,6 @@ public class SpaceThread extends AbstractThread {
         saveProcessingStatus(IN_PROGRESS_PROCESSING);
         container.create();
         lastCheck = LocalDateTime.now();
-        log(newSpaceHash);
 
         // limit must be set before push
         limit = NumberUtil.toLong(threadEntity.commandLimit); // def10L

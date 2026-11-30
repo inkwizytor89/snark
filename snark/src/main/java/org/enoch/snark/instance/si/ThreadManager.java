@@ -257,8 +257,6 @@ public class ThreadManager implements ApplicationRunner {
                         "Schedule controlling when the thread can run."),
                 new ConfigDefinition("pause", entity.pause, false,
                         "Pause duration between thread processing cycles."),
-                new ConfigDefinition("debug", entity.debug, false,
-                        "Whether debug logging is enabled for the thread."),
                 new ConfigDefinition("command_limit", entity.commandLimit, false,
                         "Maximum number of commands processed concurrently; -1 means unlimited."),
                 new ConfigDefinition("conditions", entity.conditions, false,

@@ -96,9 +96,6 @@ public class FleetThread extends AbstractThread {
 
             List<AbstractCondition> conditionsToCheck = new ArrayList<>(command.getConditions());
             AbstractCondition check = conditionChecker.check(conditionsToCheck, command);
-            if(check != null) {
-                log(command.getHash()+" don't fit "+check.getClass().getSimpleName());
-            }
             if(check != null) continue;
 //conditionChecker.check(command.getConditions(), command).getClass().getSimpleName() +" "+command.getTarget().getTarget().getResources().count()
 //            if (blockExpiredTime(command)) continue;
@@ -151,6 +148,5 @@ public class FleetThread extends AbstractThread {
 //        StringBuilder errorMessage = new StringBuilder(promise.toString());
 //        errorMessage.append(" wontFit: ");
 //        wontFit.forEach(condition -> errorMessage.append(condition.reason(promise.getFleetPlan())).append(" "));
-//        log(errorMessage.toString());
 //    }
 }

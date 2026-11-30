@@ -7,7 +7,6 @@ import org.enoch.snark.action.command.*;
 
 import org.enoch.snark.action.command.status.CommandStatus;
 import org.enoch.snark.action.command.status.ExecutionIssue;
-import org.enoch.snark.common.Debug;
 import org.enoch.snark.common.RunningProcessor;
 import org.enoch.snark.common.WaitingThread;
 import org.enoch.common.time.Duration;
@@ -196,7 +195,6 @@ public class ConsumerThread extends AbstractThread implements Credentials {
             if (status.getFailed() < 2 || (RETRY.equals(status.getIssue()) && status.getFailed() < 4)) commandDeque.pushFailed(command);
             else status.setStatus(CRASHED);
         }
-        Debug.log(threadEntity, command.getDebugId()+" "+command.getStatus()+"\t"+command.hash()+" <- "+commandDeque.toString());
     }
 
     @Override

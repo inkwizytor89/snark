@@ -1,5 +1,6 @@
 package org.enoch.snark.config;
 
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -28,8 +29,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.time.LocalDateTime;
+import static org.enoch.common.config.ConfigDefinition.COMMAND_LIMIT;
 import static org.enoch.common.config.ConfigDefinition.CONDITIONS;
+import static org.enoch.common.config.ConfigDefinition.PAUSE;
 import static org.enoch.common.config.ConfigDefinition.TIME;
+import static org.enoch.common.config.ConfigDefinition.TYPE;
 import static org.enoch.common.config.ThreadDefinition.MAIN;
 
 @Component
@@ -117,7 +121,7 @@ public class ConfigService implements ApplicationRunner {
         if (key == null) {
             return false;
         }
-        return List.of("time", "type", "pause", "debug", "command_limit", "conditions").stream()
+        return Stream.of(TIME, TYPE, PAUSE, COMMAND_LIMIT, CONDITIONS)
                 .anyMatch(controlKey -> controlKey.equalsIgnoreCase(key));
     }
 
@@ -236,8 +240,6 @@ public class ConfigService implements ApplicationRunner {
                         "Schedule controlling when the thread can run."),
                 new ConfigDefinition("pause", thread.pause, false,
                         "Pause duration between thread processing cycles."),
-                new ConfigDefinition("debug", thread.debug, false,
-                        "Whether debug logging is enabled for the thread."),
                 new ConfigDefinition("command_limit", thread.commandLimit, false,
                         "Maximum number of commands processed concurrently; -1 means unlimited."),
                 new ConfigDefinition("conditions", thread.conditions, false,

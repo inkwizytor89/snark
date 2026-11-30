@@ -28,9 +28,6 @@ public class ThreadEntity extends IdEntity {
     @Column(name = "pause", nullable = false)
     public String pause = "10S";
 
-    @Column(name = "debug", nullable = false)
-    public String debug = "false";
-
     @Column(name = "command_limit", nullable = false)
     public String commandLimit = "-1";
 
@@ -73,8 +70,6 @@ public class ThreadEntity extends IdEntity {
             type = term.getValue();
         } else if ("pause".equals(key)) {
             pause = term.getValue();
-        } else if ("debug".equals(key)) {
-            debug = term.getValue();
         } else if ("command_limit".equals(key)) {
             commandLimit = term.getValue();
         } else if ("conditions".equals(key)) {

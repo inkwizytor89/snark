@@ -70,7 +70,6 @@ public class BuildThread extends AbstractThread {
             BuildRequirements requirements = new BuildRequirements(buildRequest, buildingCost.getCosts(buildRequest));
             Resources leave = config.getLeaveResources(colony.type, nothing);
             if(requirements.isResourceUnknown() || ResourceUC.toTransport(colony, requirements.resources, leave) != null) { // moze colony.hasEnoughResources powinno miec to zaszyte
-                log("Push build on "+colony+" "+colony.getResources()+" where requirements:"+requirements);
                 pushCommand(colony.toString(), new BuildCommand(colony, requirements));
                 setCurrentStateDescription("Building on " + colony + " with requirements: " + requirements);
                continue;
@@ -79,8 +78,6 @@ public class BuildThread extends AbstractThread {
             SendCommand pushedCommand = null;
             if (config.getSwapTransport())
                 pushedCommand = transportNearResourcesAndBuild(colony, requirements);
-            if(pushedCommand != null) log("Move "+pushedCommand.hash()+" missing resource and push build on "+colony+" "+colony.getResources()+" where requirements:"+requirements);
-            else log("On "+colony+" "+colony.getResources()+" is not enough to start requirements:"+requirements);
         }
     }
 
@@ -110,7 +107,7 @@ public class BuildThread extends AbstractThread {
     private BuildRequest getNextRequest(ColonyEntity colony) {
         Queue<BuildRequest> requests = colonyMap.get(colony);
         if(requests == null) {
-            requests = BuildingManager.getBuildRequests(buildingList, Boolean.parseBoolean(threadEntity.debug));
+            requests = BuildingManager.getBuildRequests(buildingList);
             colonyMap.put(colony, requests);
         }
         while(skipAlreadyBuild(colony, requests.peek())) requests.poll();

@@ -52,14 +52,10 @@ public class UpdateThread extends AbstractThread {
     protected void onStep() {
         refresh.update(config.getRefresh());
         List<FleetMovement> pulled = Navigator.getInstance().pollExpired();
-        pulled.forEach(fleetMovement -> {
-            log(LocalDateTime.now() + " update after fleetMovement: "+fleetMovement);
-        });
         updateColonies(pulled);
 
         if(isNavigatorExpired()) {
             updateState();
-            log(LocalDateTime.now() + " state updated after "+refresh.getValue());
         }
         events = navigator.getEventFleetList();
 
