@@ -2,6 +2,8 @@ package org.enoch.common.config;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.enoch.common.time.Duration;
+import org.enoch.common.time.Schedule;
 
 /**
  * Describes a configuration option presented in {@link ThreadDefinition}.
@@ -56,8 +58,13 @@ public class ConfigDefinition {
     }
 
     public static ConfigDefinition time(String timeValue) {
-        return new ConfigDefinition(TIME, timeValue, false,
+        return new ConfigDefinition(TIME, timeValue, Schedule.class, false,
                 "Schedule controlling when the module can run.");
+    }
+
+    public static ConfigDefinition pause(String pauseValue) {
+        return new ConfigDefinition(PAUSE, pauseValue, Duration.class, false,
+                "Pause duration between thread processing cycles.");
     }
 
     public static ConfigDefinition conditions(String conditionsValue) {

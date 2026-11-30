@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.common.time.Duration;
+import org.enoch.common.time.Schedule;
 import org.enoch.common.time.TimeScheduler;
 import org.enoch.snark.db.entity.ModuleEntity;
 import org.enoch.snark.db.entity.ThreadEntity;
@@ -253,9 +255,9 @@ public class ThreadManager implements ApplicationRunner {
 
         String moduleName = entity.module == null ? null : entity.module.name;
         List<ConfigDefinition> controlConfigs = List.of(
-                new ConfigDefinition("time", entity.time, false,
+                new ConfigDefinition("time", entity.time, Schedule.class, false,
                         "Schedule controlling when the thread can run."),
-                new ConfigDefinition("pause", entity.pause, false,
+                new ConfigDefinition("pause", entity.pause, Duration.class, false,
                         "Pause duration between thread processing cycles."),
                 new ConfigDefinition("command_limit", entity.commandLimit, false,
                         "Maximum number of commands processed concurrently; -1 means unlimited."),

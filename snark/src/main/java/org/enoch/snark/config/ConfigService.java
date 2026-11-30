@@ -8,6 +8,8 @@ import org.enoch.common.config.ConfigEntry;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ModuleDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.common.time.Duration;
+import org.enoch.common.time.Schedule;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -177,7 +179,8 @@ public class ConfigService implements ApplicationRunner {
         configs.put(CONDITIONS, ConfigDefinition.conditions(module.conditions));
 
         threadRepository.findConfigsByModuleAndName(module, MAIN)
-                .forEach(config -> configs.put(config.key, new ConfigDefinition(config.key, config.value, false, "")));
+                .forEach(config -> configs.put(config.key, new ConfigDefinition(
+                        config.key, config.value, configTypeForKey(config.key), false, "")));
 
         definition.setConfigs(new ArrayList<>(configs.values()));
         return definition;
@@ -236,9 +239,9 @@ public class ConfigService implements ApplicationRunner {
         definition.setUpdated(thread.updated);
 
         List<ConfigDefinition> configs = new ArrayList<>(List.of(
-                new ConfigDefinition("time", thread.time, false,
+                new ConfigDefinition("time", thread.time, Schedule.class, false,
                         "Schedule controlling when the thread can run."),
-                new ConfigDefinition("pause", thread.pause, false,
+                new ConfigDefinition("pause", thread.pause, Duration.class, false,
                         "Pause duration between thread processing cycles."),
                 new ConfigDefinition("command_limit", thread.commandLimit, false,
                         "Maximum number of commands processed concurrently; -1 means unlimited."),
@@ -259,18 +262,26 @@ public class ConfigService implements ApplicationRunner {
         defaults.forEach((key, config) -> configs.add(new ConfigDefinition(
                 key,
                 stored.getOrDefault(key, config.getValue()),
-                config.getType(),
+                configTypeForKey(key),
                 config.isTemporary(),
                 config.getDescription())));
 
         stored.forEach((key, value) -> {
             if (!defaults.containsKey(key)) {
-                configs.add(new ConfigDefinition(key, value, false, ""));
+                Class<?> type = "time".equalsIgnoreCase(key) ? Schedule.class
+                        : "pause".equalsIgnoreCase(key) ? Duration.class : String.class;
+                configs.add(new ConfigDefinition(key, value, type, false, ""));
             }
         });
 
         definition.setConfigs(configs);
         return definition;
+    }
+
+    private Class<?> configTypeForKey(String key) {
+        if (TIME.equalsIgnoreCase(key)) return Schedule.class;
+        if (PAUSE.equalsIgnoreCase(key)) return Duration.class;
+        return String.class;
     }
 
     public List<ConfigDefinition> listConfigs() {
@@ -280,7 +291,11 @@ public class ConfigService implements ApplicationRunner {
                         config.thread.name,
                         config.key,
                         config.value,
-                        String.class,
+                        switch (config.key == null ? "" : config.key.toLowerCase()) {
+                            case TIME -> Schedule.class;
+                            case PAUSE -> Duration.class;
+                            default -> String.class;
+                        },
                         false,
                         ""))
                 .toList();

@@ -23,8 +23,12 @@ window.ConfigModalRegistry = (() => {
             || normalized.endsWith('.String');
         const isShipMap = normalized.toLowerCase().includes('shipmap') || normalized.toLowerCase().includes('shipsmap');
         const isCoordinate = normalized.toLowerCase().includes('coordinate');
+        const isSchedule = normalized.toLowerCase().includes('schedule') || normalized.toLowerCase().includes('timescheduler');
+        const isDuration = normalized.toLowerCase().includes('duration');
         const modal = modals.get(normalized)
             || (isString ? modals.get('String') : null)
+            || (isSchedule ? modals.get('Schedule') : null)
+            || (isDuration ? modals.get('Duration') : null)
             || (isCoordinate ? modals.get('Coordinate') : null)
             || (isShipMap ? modals.get('ShipMap') : null);
 

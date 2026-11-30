@@ -59,6 +59,16 @@ function initApp() {
         window.ConfigModalRegistry.register('String', window.StringModal);
         window.ConfigModalRegistry.register('java.lang.String', window.StringModal);
     }
+    if (window.ConfigModalRegistry && window.ScheduleModal) {
+        window.ConfigModalRegistry.register('Schedule', window.ScheduleModal);
+        window.ConfigModalRegistry.register('org.enoch.common.time.Schedule', window.ScheduleModal);
+        window.ConfigModalRegistry.register('TimeScheduler', window.ScheduleModal);
+        window.ConfigModalRegistry.register('org.enoch.common.time.TimeScheduler', window.ScheduleModal);
+    }
+    if (window.ConfigModalRegistry && window.DurationModal) {
+        window.ConfigModalRegistry.register('Duration', window.DurationModal);
+        window.ConfigModalRegistry.register('org.enoch.common.time.Duration', window.DurationModal);
+    }
     if (window.ConfigModalRegistry && window.CoordinateModal) {
         window.ConfigModalRegistry.register('Coordinate', window.CoordinateModal);
         window.ConfigModalRegistry.register('org.enoch.common.type.Coordinate', window.CoordinateModal);
@@ -999,6 +1009,12 @@ function initApp() {
         }
         if (/ship.?map/i.test(normalized)) {
             return 'Ships';
+        }
+        if (/schedule|timescheduler/i.test(normalized)) {
+            return 'Schedule';
+        }
+        if (/duration/i.test(normalized)) {
+            return 'Duration';
         }
         const lastSeparator = Math.max(normalized.lastIndexOf('.'), normalized.lastIndexOf('$'));
         return lastSeparator >= 0 ? normalized.slice(lastSeparator + 1) : normalized;
