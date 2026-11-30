@@ -86,7 +86,7 @@ function initApp() {
             definitionsError: '',
             modalThread: '',
             modalThreadName: '',
-            modalExistingModule: '',
+            modalExistingModule: 'global',
             modalNewModule: '',
             modalValues: {},
             threadDefinitions: [],
@@ -1534,7 +1534,11 @@ function initApp() {
     }
 
     function renderConfigThreadModal() {
-        configState.modalExistingModule = configThreadExistingModule.value;
+        if (configThreadExistingModule.value) {
+            configState.modalExistingModule = configThreadExistingModule.value;
+        } else if (!configState.modalExistingModule) {
+            configState.modalExistingModule = 'global';
+        }
         configState.modalNewModule = configThreadNewModule.value;
         configState.modalThreadName = configThreadName.value;
         configThreadDefinitionFields.querySelectorAll('[data-thread-config-key]').forEach((input) => {

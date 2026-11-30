@@ -574,6 +574,17 @@ main {
     line-height: 1.4;
 }
 
+select option {
+    color: #111827;
+    background: #f8fafc;
+}
+
+select option:checked,
+select option:hover {
+    color: #0f172a;
+    background: #dbeafe;
+}
+
 .config-value-input,
 .config-modal-layout input,
 .config-modal-layout select,
