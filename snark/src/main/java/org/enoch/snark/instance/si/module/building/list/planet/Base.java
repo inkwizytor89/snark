@@ -1,5 +1,7 @@
 package org.enoch.snark.instance.si.module.building.list.planet;
 
+import org.enoch.common.type.Technology;
+
 import org.enoch.snark.instance.model.technology.Building;
 import org.enoch.snark.instance.si.module.building.BuildRequest;
 import org.enoch.snark.instance.si.module.building.list.AbstractBuildingList;

@@ -2,7 +2,7 @@ package org.enoch.snark.action.command;
 
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
-import org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent;
+import org.enoch.common.type.UrlComponent;
 
 import static org.enoch.snark.instance.si.QueueRunType.REFRESH_ACTION;
 

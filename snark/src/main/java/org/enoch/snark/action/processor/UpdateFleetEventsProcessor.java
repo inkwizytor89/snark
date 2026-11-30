@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.FLEETDISPATCH;
+import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
 
 @RequiredArgsConstructor
 @Component

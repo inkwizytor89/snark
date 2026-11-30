@@ -1,12 +1,14 @@
 package org.enoch.snark.instance.model.technology;
 
+import org.enoch.common.type.Technology;
+
 import lombok.Getter;
-import org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent;
+import org.enoch.common.type.UrlComponent;
 
 import java.util.Arrays;
 import java.util.List;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.LFBUILDINGS;
+import static org.enoch.common.type.UrlComponent.LFBUILDINGS;
 
 @Getter
 public enum LFBuilding implements Technology {

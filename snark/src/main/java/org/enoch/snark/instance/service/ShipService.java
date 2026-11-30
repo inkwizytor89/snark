@@ -7,7 +7,7 @@ import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.entity.PlanetEntity;
 import org.enoch.snark.db.repository.CacheEntryRepository;
 import org.enoch.snark.db.repository.PlayerRepository;
-import org.enoch.snark.instance.model.technology.Ship;
+import org.enoch.common.type.Ship;
 import org.enoch.snark.instance.model.to.FleetContext;
 import org.enoch.snark.instance.model.to.FleetPromise;
 import org.enoch.snark.instance.model.to.Resources;

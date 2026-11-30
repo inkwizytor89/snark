@@ -15,7 +15,7 @@ import org.enoch.snark.db.repository.ColonyRepository;
 import org.enoch.snark.instance.WorkerLifecycle;
 import org.enoch.snark.instance.service.Navigator;
 import org.springframework.beans.factory.ObjectProvider;
-import org.enoch.snark.instance.model.technology.Ship;
+import org.enoch.common.type.Ship;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;

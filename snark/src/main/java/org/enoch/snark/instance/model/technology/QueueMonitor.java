@@ -1,5 +1,7 @@
 package org.enoch.snark.instance.model.technology;
 
+import org.enoch.common.type.Technology;
+
 import lombok.Getter;
 
 import java.time.LocalDateTime;

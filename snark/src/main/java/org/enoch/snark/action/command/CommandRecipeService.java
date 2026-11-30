@@ -291,8 +291,8 @@ public class CommandRecipeService {
         try {
             Class<?> requestType = Class.forName("org.enoch.snark.instance.si.module.building.BuildRequest");
             Class<?> requirementsType = Class.forName("org.enoch.snark.instance.si.module.building.BuildRequirements");
-            Object technology = Enum.valueOf((Class<? extends Enum>) Class.forName("org.enoch.snark.instance.model.technology.Technology"), parts[0]);
-            Constructor<?> requestCtor = requestType.getDeclaredConstructor(Class.forName("org.enoch.snark.instance.model.technology.Technology"), long.class);
+            Object technology = Enum.valueOf((Class<? extends Enum>) Class.forName("org.enoch.common.type.Technology"), parts[0]);
+            Constructor<?> requestCtor = requestType.getDeclaredConstructor(Class.forName("org.enoch.common.type.Technology"), long.class);
             requestCtor.setAccessible(true);
             Object request = requestCtor.newInstance(technology, Long.parseLong(parts[1]));
             Constructor<?> requirementsCtor = requirementsType.getDeclaredConstructor(requestType, Class.forName("org.enoch.snark.instance.model.to.Resources"));

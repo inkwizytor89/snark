@@ -1,6 +1,6 @@
 package org.enoch.snark.instance.si.module.building;
 
-import org.enoch.snark.instance.model.technology.Technology;
+import org.enoch.common.type.Technology;
 
 public class BuildRequest {
 

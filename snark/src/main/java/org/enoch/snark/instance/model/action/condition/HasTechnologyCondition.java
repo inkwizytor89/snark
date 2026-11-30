@@ -1,7 +1,7 @@
 package org.enoch.snark.instance.model.action.condition;
 
 import lombok.Getter;
-import org.enoch.snark.instance.model.technology.Technology;
+import org.enoch.common.type.Technology;
 import org.enoch.snark.instance.model.to.Planet;
 
 @Getter

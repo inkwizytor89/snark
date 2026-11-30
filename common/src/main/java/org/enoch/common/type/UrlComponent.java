@@ -1,4 +1,4 @@
-package org.enoch.snark.instance.si.module.consumer.gi.types;
+package org.enoch.common.type;
 
 public enum UrlComponent {
     OVERVIEW,

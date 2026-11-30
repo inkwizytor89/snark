@@ -35,6 +35,6 @@ class ExpeditionDefinitionTest {
         config.update(List.of(new ConfigEntity(expeditionThread, ExpeditionDefinition.SHIPS, "explorer:2")));
 
         assertEquals(1, config.getShips().size());
-        assertEquals(2L, config.getShips().get(org.enoch.snark.instance.model.technology.Ship.explorer));
+        assertEquals(2L, config.getShips().get(org.enoch.common.type.Ship.explorer));
     }
 }

@@ -1,5 +1,7 @@
 package org.enoch.snark.db.entity;
 
+import org.enoch.common.type.Technology;
+
 import lombok.Data;
 import org.apache.commons.lang3.StringUtils;
 import org.enoch.snark.instance.model.technology.Research;

@@ -1,5 +1,7 @@
 package org.enoch.snark.instance.si.module.consumer.gi.types;
 
+import org.enoch.common.type.UrlComponent;
+
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.entity.PlayerEntity;
 import org.enoch.snark.instance.service.Navigator;
@@ -18,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlBuilder.*;
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.*;
+import static org.enoch.common.type.UrlComponent.*;
 import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlPage.HIGHSCORE;
 
 public class GIUrl {

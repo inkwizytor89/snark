@@ -1,5 +1,7 @@
 package org.enoch.snark.instance.si.module.consumer.gi.types;
 
+import org.enoch.common.type.UrlComponent;
+
 import org.enoch.snark.common.HashDecoder;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 

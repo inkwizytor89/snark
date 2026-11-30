@@ -706,6 +706,46 @@ main {
     gap: 8px;
 }
 
+.config-ship-modal-card {
+    width: min(620px, 100%);
+}
+
+.config-ship-modal-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.config-ship-modal-fields {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr);
+    gap: 16px;
+}
+
+.config-ship-names,
+.config-ship-counts {
+    display: grid;
+    grid-auto-rows: 34px;
+    gap: 6px;
+}
+
+.config-ship-name {
+    display: flex;
+    align-items: center;
+    color: #e0e0e0;
+    font-size: 13px;
+}
+
+.config-ship-count {
+    width: 100%;
+}
+
+@media (max-width: 700px) {
+    .config-ship-modal-fields {
+        grid-template-columns: 1fr;
+    }
+}
+
 .config-thread-type {
     margin-left: 4px;
     padding: 2px 7px;

@@ -4,8 +4,8 @@ import org.enoch.snark.instance.model.technology.Building;
 import org.enoch.snark.instance.model.technology.Defense;
 import org.enoch.snark.instance.model.technology.LFBuilding;
 import org.enoch.snark.instance.model.technology.Research;
-import org.enoch.snark.instance.model.technology.Ship;
-import org.enoch.snark.instance.model.technology.Technology;
+import org.enoch.common.type.Ship;
+import org.enoch.common.type.Technology;
 import org.enoch.snark.instance.si.module.building.BuildRequest;
 import org.junit.jupiter.api.Test;
 

@@ -59,6 +59,13 @@ function initApp() {
         window.ConfigModalRegistry.register('String', window.StringModal);
         window.ConfigModalRegistry.register('java.lang.String', window.StringModal);
     }
+    if (window.ConfigModalRegistry && window.ShipModal) {
+        window.ConfigModalRegistry.register('ShipsMap', window.ShipModal);
+        window.ConfigModalRegistry.register('ShipMap', window.ShipModal);
+        window.ConfigModalRegistry.register('org.enoch.snark.instance.model.to.ShipsMap', window.ShipModal);
+        window.ConfigModalRegistry.register('org.enoch.common.type.ShipsMap', window.ShipModal);
+        window.ConfigModalRegistry.register('org.enoch.common.type.ShipMap', window.ShipModal);
+    }
 
     function createEmptyConfigState() {
         return {
@@ -985,6 +992,9 @@ function initApp() {
             : (type.name || type.typeName || type.value || '');
         if (!normalized || normalized === 'String' || normalized.endsWith('.String')) {
             return 'String';
+        }
+        if (/ship.?map/i.test(normalized)) {
+            return 'Ships';
         }
         const lastSeparator = Math.max(normalized.lastIndexOf('.'), normalized.lastIndexOf('$'));
         return lastSeparator >= 0 ? normalized.slice(lastSeparator + 1) : normalized;

@@ -42,7 +42,7 @@ import static org.enoch.snark.action.command.status.ExecutionIssue.*;
 import static org.enoch.snark.instance.model.to.ShipsMap.ALL_SHIPS;
 import static org.enoch.snark.instance.si.module.consumer.gi.types.Mission.ATTACK;
 import static org.enoch.snark.instance.si.module.consumer.gi.types.Mission.SPY;
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.FLEETDISPATCH;
+import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
 
 /**
  * Validates a fleet dispatch request, converts ship expressions, and persists the outgoing fleet.

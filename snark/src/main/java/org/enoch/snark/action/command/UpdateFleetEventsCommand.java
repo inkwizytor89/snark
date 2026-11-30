@@ -7,7 +7,7 @@ import org.enoch.snark.instance.service.Navigator;
 
 import java.util.List;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.FLEETDISPATCH;
+import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
 
 public class UpdateFleetEventsCommand extends AbstractCommand {
 

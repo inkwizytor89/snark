@@ -156,16 +156,49 @@ public class ConfigService implements ApplicationRunner {
 
     @Transactional(readOnly = true)
     public List<ModuleDefinition> listModuleDefinitions() {
+        List<ThreadEntity> threads = threadRepository.findAllWithModule();
+        final List<ThreadEntity> moduleThreads = threads == null ? List.of() : threads;
+        List<ThreadDefinition> available = ThreadType.availableDefinitions();
+
         return moduleRepository.findAll().stream().map(module -> {
             ModuleDefinition definition = new ModuleDefinition(module.name, module.time, module.conditions);
             definition.setCreatedOn(module.createdOn);
             definition.setUpdated(module.updated);
-            definition.setConfigs(List.of(
-                    new ConfigDefinition("time", module.time, false,
-                            "Schedule controlling when the module can run."),
-                    new ConfigDefinition("conditions", module.conditions, false,
-                            "Conditions that must be satisfied before the module can run.")
-            ));
+
+            java.util.LinkedHashMap<String, ConfigDefinition> configs = new java.util.LinkedHashMap<>();
+            configs.put("time", new ConfigDefinition("time", module.time, false,
+                    "Schedule controlling when the module can run."));
+            configs.put("conditions", new ConfigDefinition("conditions", module.conditions, false,
+                    "Conditions that must be satisfied before the module can run."));
+
+            ThreadEntity mainThread = moduleThreads.stream()
+                    .filter(thread -> thread.module != null
+                            && module.name.equals(thread.module.name)
+                            && "main".equals(thread.name))
+                    .findFirst()
+                    .orElse(null);
+            if (mainThread != null && mainThread.configs != null) {
+                for (ConfigEntity mainConfig : mainThread.configs) {
+                    if (mainConfig == null || mainConfig.key == null || mainConfig.key.isBlank()) {
+                        continue;
+                    }
+                    ConfigDefinition template = available.stream()
+                            .filter(templateDefinition -> templateDefinition.getConfigs() != null)
+                            .flatMap(templateDefinition -> templateDefinition.getConfigs().stream())
+                            .filter(config -> mainConfig.key.equals(config.getKey()))
+                            .findFirst()
+                            .orElse(null);
+                    ConfigDefinition config = new ConfigDefinition(
+                            mainConfig.key,
+                            mainConfig.value,
+                            template == null ? String.class : template.getType(),
+                            false,
+                            template == null ? "" : template.getDescription());
+                    configs.put(mainConfig.key, config);
+                }
+            }
+
+            definition.setConfigs(new ArrayList<>(configs.values()));
             return definition;
         }).toList();
     }
@@ -203,6 +236,7 @@ public class ConfigService implements ApplicationRunner {
     public List<ThreadDefinition> listThreadDefinitions() {
         List<ThreadDefinition> available = ThreadType.availableDefinitions();
         return threadRepository.findAllWithModule().stream()
+                .filter(thread -> !"main".equals(thread.name))
                 .map(thread -> buildThreadDefinition(thread, available))
                 .sorted((left, right) -> {
                     int moduleComparison = String.valueOf(left.getModule()).compareTo(String.valueOf(right.getModule()));

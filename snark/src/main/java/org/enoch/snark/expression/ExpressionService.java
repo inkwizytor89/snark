@@ -1,5 +1,7 @@
 package org.enoch.snark.expression;
 
+import org.enoch.common.type.Technology;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.enoch.snark.db.repository.CacheEntryRepository;

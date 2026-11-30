@@ -1,5 +1,7 @@
 package org.enoch.snark.instance.si.module.building.list.lf;
 
+import org.enoch.common.type.Technology;
+
 import org.apache.commons.lang3.StringUtils;
 import org.enoch.snark.instance.model.technology.LFBuilding;
 import org.enoch.snark.instance.si.module.building.BuildRequest;

@@ -8,7 +8,7 @@ import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.repository.ColonyRepository;
 import org.enoch.snark.db.repository.PlayerRepository;
 import org.enoch.snark.instance.model.technology.Research;
-import org.enoch.snark.instance.model.technology.Technology;
+import org.enoch.common.type.Technology;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.TechnologyGIR;
 import org.enoch.snark.instance.model.to.Resources;

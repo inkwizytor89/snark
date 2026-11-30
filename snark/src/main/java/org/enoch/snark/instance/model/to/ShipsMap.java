@@ -3,19 +3,19 @@ package org.enoch.snark.instance.model.to;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import org.apache.commons.lang3.EnumUtils;
 import org.enoch.common.NumberUtil;
-import org.enoch.snark.instance.model.technology.Ship;
+import org.enoch.common.type.Ship;
+import org.enoch.common.type.ShipMap;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static org.enoch.snark.instance.model.technology.Ship.transporterLarge;
-import static org.enoch.snark.instance.model.technology.Ship.transporterSmall;
+import static org.enoch.common.type.Ship.transporterLarge;
+import static org.enoch.common.type.Ship.transporterSmall;
 import static org.enoch.snark.instance.model.types.Expression.ALL;
 import static org.enoch.snark.instance.model.types.Expression.NONE;
 
-public class ShipsMap extends HashMap<Ship, Long> {
+public class ShipsMap extends ShipMap {
 
     public static final ShipsMap NO_SHIPS = new ShipsMap();
     public static final ShipsMap ALL_SHIPS = new ShipsMap();

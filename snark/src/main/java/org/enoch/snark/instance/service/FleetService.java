@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 import static java.util.Collections.singletonList;
-import static org.enoch.snark.instance.model.technology.Ship.transporterLarge;
+import static org.enoch.common.type.Ship.transporterLarge;
 import static org.enoch.snark.instance.model.uc.ResourceUC.isNothingOrNull;
 
 

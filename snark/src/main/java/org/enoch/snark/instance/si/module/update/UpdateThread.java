@@ -20,7 +20,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static org.enoch.snark.instance.model.types.FleetDirectionType.THERE;
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.FLEETDISPATCH;
+import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
 
 @RequiredArgsConstructor
 public class UpdateThread extends AbstractThread {

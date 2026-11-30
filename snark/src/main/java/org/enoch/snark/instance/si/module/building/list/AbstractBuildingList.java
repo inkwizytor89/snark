@@ -1,7 +1,7 @@
 package org.enoch.snark.instance.si.module.building.list;
 
 import org.enoch.snark.instance.model.technology.Building;
-import org.enoch.snark.instance.model.technology.Technology;
+import org.enoch.common.type.Technology;
 import org.enoch.snark.instance.si.module.building.BuildRequest;
 import org.enoch.snark.instance.si.module.building.list.lf.*;
 import org.enoch.snark.instance.si.module.building.list.moon.FastTeleport;

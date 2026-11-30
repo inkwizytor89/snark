@@ -1,7 +1,9 @@
 package org.enoch.snark.config;
 
 import org.enoch.common.config.ConfigEntry;
+import org.enoch.common.config.ModuleDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.common.type.ShipMap;
 import org.enoch.snark.db.entity.ModuleEntity;
 import org.enoch.snark.db.entity.ThreadEntity;
 import org.enoch.snark.db.repository.ConfigRepository;
@@ -295,5 +297,32 @@ class ConfigServiceTest {
         assertEquals("update_main", threadCaptor.getAllValues().getFirst().name);
         assertEquals("update", threadCaptor.getAllValues().getFirst().type);
         assertEquals("off", threadCaptor.getAllValues().getFirst().time);
+    }
+
+    @Test
+    void listModuleDefinitionsIncludesMainThreadConfigs() {
+        ModuleRepository moduleRepository = mock(ModuleRepository.class);
+        ThreadRepository threadRepository = mock(ThreadRepository.class);
+        ConfigRepository configRepository = mock(ConfigRepository.class);
+        ModuleEntity module = new ModuleEntity("expedition");
+        ThreadEntity main = new ThreadEntity("main", module, "main");
+        main.time = "on";
+        main.configs.add(new org.enoch.snark.db.entity.ConfigEntity(main, "ships", "explorer:2"));
+
+        when(moduleRepository.findAll()).thenReturn(List.of(module));
+        when(threadRepository.findAllWithModule()).thenReturn(List.of(main));
+
+        List<ModuleDefinition> definitions = new ConfigService(
+                moduleRepository, threadRepository, configRepository).listModuleDefinitions();
+
+        assertEquals(1, definitions.size());
+        assertEquals("on", definitions.getFirst().getConfigs().stream()
+                .filter(config -> "time".equals(config.getKey()))
+                .findFirst().orElseThrow().getValue());
+        var shipsConfig = definitions.getFirst().getConfigs().stream()
+                .filter(config -> "ships".equals(config.getKey()))
+                .findFirst().orElseThrow();
+        assertEquals("explorer:2", shipsConfig.getValue());
+        assertEquals(ShipMap.class, shipsConfig.getType());
     }
 }

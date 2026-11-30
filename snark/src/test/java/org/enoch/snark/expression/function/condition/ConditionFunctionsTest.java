@@ -11,7 +11,7 @@ import org.enoch.snark.instance.model.action.condition.IsExpressionTrueCondition
 import org.enoch.snark.instance.model.action.condition.IsFleetExpiredCondition;
 import org.enoch.snark.instance.model.action.condition.IsModifiedAfterCondition;
 import org.enoch.snark.instance.model.action.condition.IsSpyNotExpiredCondition;
-import org.enoch.snark.instance.model.technology.Ship;
+import org.enoch.common.type.Ship;
 import org.enoch.snark.instance.model.to.Planet;
 import org.enoch.snark.instance.si.module.consumer.gi.types.Mission;
 import org.junit.jupiter.api.DisplayName;

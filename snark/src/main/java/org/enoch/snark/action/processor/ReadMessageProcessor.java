@@ -26,7 +26,7 @@ import org.openqa.selenium.WebElement;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.OVERVIEW;
+import static org.enoch.common.type.UrlComponent.OVERVIEW;
 
 @RequiredArgsConstructor
 @Component

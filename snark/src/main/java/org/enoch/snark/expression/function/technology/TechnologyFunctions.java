@@ -7,7 +7,7 @@ import org.enoch.snark.db.repository.PlayerRepository;
 import org.enoch.snark.instance.model.technology.Building;
 import org.enoch.snark.instance.model.technology.LFBuilding;
 import org.enoch.snark.instance.model.technology.Research;
-import org.enoch.snark.instance.model.technology.Technology;
+import org.enoch.common.type.Technology;
 import org.enoch.snark.instance.model.to.Planet;
 
 import java.math.BigDecimal;

@@ -1,5 +1,9 @@
 package org.enoch.snark.db.entity;
 
+import org.enoch.common.type.Technology;
+
+import org.enoch.common.type.Ship;
+
 import org.enoch.snark.instance.model.technology.*;
 import org.enoch.snark.instance.model.to.Planet;
 import org.enoch.snark.instance.model.to.Resources;

@@ -23,7 +23,7 @@ import org.enoch.snark.instance.si.module.consumer.gi.BrowserWindowUnavailableEx
 import org.enoch.snark.instance.si.CommandDeque;
 import org.enoch.snark.instance.si.module.AbstractThread;
 import org.enoch.snark.action.processor.CommandProcessor;
-import org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent;
+import org.enoch.common.type.UrlComponent;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;

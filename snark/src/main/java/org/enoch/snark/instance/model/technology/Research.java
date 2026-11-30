@@ -1,10 +1,12 @@
 package org.enoch.snark.instance.model.technology;
 
+import org.enoch.common.type.Technology;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent;
+import org.enoch.common.type.UrlComponent;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.RESEARCH;
+import static org.enoch.common.type.UrlComponent.RESEARCH;
 
 @Getter
 @AllArgsConstructor

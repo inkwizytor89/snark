@@ -10,7 +10,7 @@ import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.FLEETDISPATCH;
+import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
 
 @RequiredArgsConstructor
 @Component

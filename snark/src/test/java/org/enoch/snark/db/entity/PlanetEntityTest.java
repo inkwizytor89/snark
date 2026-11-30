@@ -1,8 +1,10 @@
 package org.enoch.snark.db.entity;
 
+import org.enoch.common.type.Technology;
+
 import org.enoch.snark.instance.model.technology.Defense;
 import org.enoch.snark.instance.model.technology.LFBuilding;
-import org.enoch.snark.instance.model.technology.Ship;
+import org.enoch.common.type.Ship;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

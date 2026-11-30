@@ -1,5 +1,7 @@
 package org.enoch.snark.instance.si.module.building;
 
+import org.enoch.common.type.Technology;
+
 import lombok.RequiredArgsConstructor;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.action.command.FleetSendCommand;

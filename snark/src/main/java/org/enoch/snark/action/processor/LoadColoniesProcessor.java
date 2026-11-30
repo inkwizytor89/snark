@@ -19,11 +19,11 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.DEFENSES;
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.FACILITIES;
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.FLEETDISPATCH;
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.LFBUILDINGS;
-import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlComponent.SUPPLIES;
+import static org.enoch.common.type.UrlComponent.DEFENSES;
+import static org.enoch.common.type.UrlComponent.FACILITIES;
+import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
+import static org.enoch.common.type.UrlComponent.LFBUILDINGS;
+import static org.enoch.common.type.UrlComponent.SUPPLIES;
 import static org.enoch.snark.instance.model.types.ColonyType.PLANET;
 
 @RequiredArgsConstructor

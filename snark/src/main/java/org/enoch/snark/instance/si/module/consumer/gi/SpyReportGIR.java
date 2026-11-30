@@ -1,9 +1,11 @@
 package org.enoch.snark.instance.si.module.consumer.gi;
 
+import org.enoch.common.type.Technology;
+
 import org.enoch.snark.db.entity.TargetEntity;
 import org.enoch.snark.instance.model.technology.Building;
 import org.enoch.snark.instance.model.technology.Defense;
-import org.enoch.snark.instance.model.technology.Ship;
+import org.enoch.common.type.Ship;
 import org.enoch.snark.instance.model.types.ColonyType;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;

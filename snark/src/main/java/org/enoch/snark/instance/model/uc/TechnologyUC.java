@@ -1,5 +1,9 @@
 package org.enoch.snark.instance.model.uc;
 
+import org.enoch.common.type.Technology;
+
+import org.enoch.common.type.Ship;
+
 import org.enoch.snark.instance.model.technology.*;
 
 import java.util.ArrayList;

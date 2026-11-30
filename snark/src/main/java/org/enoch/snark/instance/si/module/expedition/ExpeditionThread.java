@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static org.enoch.snark.instance.model.technology.Ship.*;
+import static org.enoch.common.type.Ship.*;
 import static org.enoch.snark.instance.model.to.ShipsMap.NO_SHIPS;
 
 @Slf4j

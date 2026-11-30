@@ -1,5 +1,7 @@
 package org.enoch.snark.expression.function.technology;
 
+import org.enoch.common.type.Technology;
+
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.entity.PlayerEntity;
 import org.enoch.snark.db.repository.CacheEntryRepository;

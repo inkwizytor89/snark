@@ -171,7 +171,8 @@ public class InstanceThreadConfigurationService {
             availableTypesByInstance.put(instanceId, availableTypes);
             future.complete(definitions);
         } catch (Exception e) {
-            future.completeExceptionally(new RuntimeException("Malformed thread configuration response", e));
+            String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getClass().getSimpleName() + ": " + e.getMessage();
+            future.completeExceptionally(new RuntimeException("Malformed thread configuration response: " + detail, e));
         }
     }
 

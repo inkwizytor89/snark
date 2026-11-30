@@ -1,14 +1,18 @@
 package org.enoch.snark.instance.si.module.queuesimulator;
 
 import lombok.extern.slf4j.Slf4j;
+import org.enoch.common.config.ModuleDefinition;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.action.command.AbstractCommand;
 import org.enoch.snark.action.command.status.ExecutionIssue;
+import org.enoch.snark.config.ConfigService;
+import org.enoch.snark.instance.si.ThreadManager;
 import org.enoch.snark.instance.si.module.AbstractThread;
 
 import java.util.ArrayList;
 import java.util.List;
 import org.enoch.snark.instance.si.CommandDeque;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.enoch.snark.action.command.status.ExecutionStatus.IN_PROGRESS;
 
