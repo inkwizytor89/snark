@@ -424,6 +424,53 @@ public class SnarkWebSocketClient {
         return response;
     }
 
+    CommandMessage buildConfigExportResponse(CommandMessage incoming) {
+        try {
+            if (configServiceProvider == null) {
+                throw new IllegalStateException("Configuration service is unavailable");
+            }
+            String exportPath = null;
+            if (incoming.getPayload() instanceof String value) {
+                exportPath = value;
+            } else if (incoming.getPayload() != null) {
+                JsonNode payload = objectMapper.valueToTree(incoming.getPayload());
+                if (payload.has("export-config") && !payload.path("export-config").isNull()) {
+                    exportPath = payload.path("export-config").asText("");
+                } else if (payload.has("path") && !payload.path("path").isNull()) {
+                    exportPath = payload.path("path").asText("");
+                }
+            }
+            ConfigService configService = configServiceProvider.getObject();
+            configService.exportConfiguration(exportPath);
+            String resolvedPath = org.apache.commons.lang3.StringUtils.isBlank(exportPath)
+                    ? "export.properties" : exportPath.trim();
+            return buildConfigExportResponse(incoming, 200, null, java.util.Map.of(
+                    "path", resolvedPath,
+                    "exported", true));
+        } catch (IllegalArgumentException e) {
+            return buildConfigExportResponse(incoming, 400, e.getMessage(), null);
+        } catch (Exception e) {
+            return buildConfigExportResponse(incoming, 500,
+                    "Failed to export configuration: " + e.getMessage(), null);
+        }
+    }
+
+    private CommandMessage buildConfigExportResponse(CommandMessage incoming, int status,
+                                                     String errorMessage, Object payload) {
+        CommandMessage response = new CommandMessage();
+        response.setId(incoming.getId());
+        response.setType(status == 200
+                ? "response:config:export"
+                : "error:config:export");
+        response.setFrom(instanceId);
+        response.setTo(resolveTarget(incoming));
+        response.setTimestamp(System.currentTimeMillis());
+        response.setStatus(status);
+        response.setPayload(payload);
+        response.setError(errorMessage);
+        return response;
+    }
+
     CommandMessage buildConfigMutationResponse(CommandMessage incoming) {
         try {
             if (configServiceProvider == null) {
@@ -763,6 +810,8 @@ public class SnarkWebSocketClient {
                     sendWebSocketMessage(webSocket, buildManagedThreadConfigurationResponse(incoming));
                 } else if ("request:config:set".equals(incoming.getType()) && registered) {
                     sendWebSocketMessage(webSocket, buildConfigSetResponse(incoming));
+                } else if ("request:config:export".equals(incoming.getType()) && registered) {
+                    sendWebSocketMessage(webSocket, buildConfigExportResponse(incoming));
                 } else if (("request:config:delete".equals(incoming.getType())
                         || "request:thread:change-module".equals(incoming.getType())
                         || "request:module:set".equals(incoming.getType())

@@ -44,3 +44,4 @@ hs_err_pid*
 /settings
 /conductor/settings
 /conductor/start-properties/start.properties
+/export.properties

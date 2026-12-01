@@ -10,4 +10,6 @@ public class InstanceProfile {
     private String databaseName;
     private String properties;
     private String discordChannelId;
+    private String time = "on";
+    private boolean autoMode;
 }

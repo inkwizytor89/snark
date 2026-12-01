@@ -350,6 +350,7 @@ function initApp() {
                     <div class="instance-header">
                         <div class="instance-title-row">
                             <div class="instance-name">${escapeHtml(inst.id)}</div>
+                            ${inst.autoMode ? '<span class="status-badge auto-badge">auto</span>' : ''}
                             <span class="status-badge ${getInstanceStateClass(inst)}">
                                 ${getInstanceStateLabel(inst)}
                             </span>
@@ -392,7 +393,8 @@ function initApp() {
                         ? `<button type="button" class="btn-action btn-stop" aria-label="Stop instance" title="Stop" onclick="stopInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1" /></svg></button>
                            <button type="button" class="btn-action btn-restart" aria-label="Restart instance" title="Restart" onclick="restartInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7" /></svg></button>`
                         : `<button type="button" class="btn-action btn-start-play" aria-label="Start instance without properties" title="Start without properties" onclick="startInstanceWithoutProperties('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></button>
-                           <button type="button" class="btn-action btn-start-properties" aria-label="Start instance with properties" title="Start with properties" onclick="startInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8" /></svg></button>`
+                           <button type="button" class="btn-action btn-start-properties" aria-label="Start instance with properties" title="Start with properties" onclick="startInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8" /></svg></button>
+                           <button type="button" class="btn-action btn-start-auto" aria-label="Start instance automatically" title="Start automatically by time" onclick="startInstanceAutomatically('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>`
                     }
                 </div>
             </div>
@@ -787,6 +789,7 @@ function initApp() {
                     <button type="button" class="btn-secondary btn-small" data-config-action="refresh" ${configState.status === 'loading' ? 'disabled' : ''}>
                         ${configState.status === 'loading' ? 'Loading...' : 'Refresh'}
                     </button>
+                    <button type="button" class="btn-secondary btn-small" data-config-action="export">Export</button>
                     <button type="button" class="btn-primary btn-small" data-config-action="add-thread">Add thread</button>
                 </div>
             </div>
@@ -1186,6 +1189,29 @@ function initApp() {
             }),
             `Module "${moduleName}" deleted`
         );
+    }
+
+    async function exportConfigs() {
+        const inst = getSelectedInstance();
+        if (!inst) return;
+        const enteredPath = window.prompt('Export configuration to:', 'export.properties');
+        if (enteredPath === null) return;
+
+        try {
+            configState.pendingMutation = 'export';
+            renderInstanceDetails();
+            const payload = await apiRequestJson(`/api/instances/${encodeURIComponent(inst.id)}/configs/export`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 'export-config': enteredPath.trim() || 'export.properties' })
+            });
+            setConfigBanner(`Configuration exported to ${payload.path || 'export.properties'}`, 'success');
+        } catch (error) {
+            setConfigBanner(error.message, 'error');
+        } finally {
+            configState.pendingMutation = null;
+            renderInstanceDetails();
+        }
     }
 
     async function loadConfigs(forceReload = false) {
@@ -1896,6 +1922,8 @@ function initApp() {
                 statusMessage: status.statusMessage,
                 serverStatus: status.serverStatus,
                 autoStart: status.autoStart,
+                autoMode: status.autoMode,
+                time: status.time,
                 properties: status.properties
             } : inst));
             renderInstances();
@@ -1908,6 +1936,20 @@ function initApp() {
     window.startInstanceWithoutProperties = async function(id) {
         try {
             const response = await fetch(`/api/instances/${encodeURIComponent(id)}/start-without-properties`, { method: 'POST' });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || `HTTP ${response.status}`);
+            }
+            term.write(`✓ ${data.message}\r\n`);
+            await loadInstances();
+        } catch (error) {
+            term.write(`✗ Error: ${error.message}\r\n`);
+        }
+    };
+
+    window.startInstanceAutomatically = async function(id) {
+        try {
+            const response = await fetch(`/api/instances/${encodeURIComponent(id)}/start-auto`, { method: 'POST' });
             const data = await response.json();
             if (!response.ok) {
                 throw new Error(data.message || `HTTP ${response.status}`);
@@ -2255,6 +2297,8 @@ function initApp() {
                 openAddConfigModal(configAction.dataset.moduleName, configAction.dataset.threadName);
             } else if (action === 'refresh') {
                 loadConfigs(true);
+            } else if (action === 'export') {
+                exportConfigs();
             } else if (action === 'add-thread') {
                 openAddThreadModal();
             } else if (action === 'open-config-modal') {

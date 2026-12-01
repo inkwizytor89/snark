@@ -17,6 +17,23 @@ class ProfileRepositoryTest {
     Path tempDir;
 
     @Test
+    void shouldPersistDefaultTimeInInstanceConfig() throws Exception {
+        ConductorSettings settings = mock(ConductorSettings.class);
+        when(settings.getInstancesDir()).thenReturn(tempDir.toString());
+        ProfileRepository repository = new ProfileRepository(settings);
+
+        InstanceProfile profile = new InstanceProfile();
+        profile.setId("instance-time");
+        repository.save(profile);
+
+        InstanceProfile savedProfile = new ObjectMapper().readValue(
+                tempDir.resolve("instance-time").resolve("config.json").toFile(),
+                InstanceProfile.class
+        );
+        assertEquals("on", savedProfile.getTime());
+    }
+
+    @Test
     void shouldPersistDiscordChannelIdInInstanceConfig() throws Exception {
         ConductorSettings settings = mock(ConductorSettings.class);
         when(settings.getInstancesDir()).thenReturn(tempDir.toString());

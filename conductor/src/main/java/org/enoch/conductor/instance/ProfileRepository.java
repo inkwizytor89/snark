@@ -43,8 +43,12 @@ public class ProfileRepository {
 
                             if (file.exists()) {
                                 InstanceProfile profile = mapper.readValue(file, InstanceProfile.class);
+                                boolean changed = normalizeProfileDefaults(profile);
                                 Path normalizedPath = path.toAbsolutePath().normalize();
                                 if (normalizeProperties(profile, normalizedPath)) {
+                                    changed = true;
+                                }
+                                if (changed) {
                                     save(profile);
                                 }
                                 profiles.add(profile);
@@ -77,6 +81,15 @@ public class ProfileRepository {
                         dir.resolve("config.json").toFile(),
                         profile
                 );
+    }
+
+    private boolean normalizeProfileDefaults(InstanceProfile profile) {
+        boolean changed = false;
+        if (profile.getTime() == null || profile.getTime().isBlank()) {
+            profile.setTime("on");
+            changed = true;
+        }
+        return changed;
     }
 
     public Path resolvePropertiesPath(InstanceProfile profile) throws Exception {

@@ -76,6 +76,8 @@ public class InstanceController {
                     Map<String, Object> item = new HashMap<>();
                     item.put("id", profile.getId());
                     item.put("autoStart", profile.isAutoStart());
+                    item.put("time", profile.getTime());
+                    item.put("autoMode", profile.isAutoMode());
                     item.put("databaseName", profile.getDatabaseName());
                     item.put("properties", profile.getProperties());
                     item.put("discordChannelId", profile.getDiscordChannelId());
@@ -186,6 +188,8 @@ public class InstanceController {
         }
         
         try {
+            profile.setAutoMode(false);
+            profileRepository.save(profile);
             processService.start(profile);
         } catch (IOException e) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -194,6 +198,25 @@ public class InstanceController {
             ));
         }
         return ResponseEntity.ok(Map.of("message", "Instance started", "id", id));
+    }
+
+    @PostMapping("/{id}/start-auto")
+    public ResponseEntity<Map<String, String>> startInstanceAutomatically(@PathVariable String id) throws Exception {
+        InstanceProfile profile = profileRepository.loadAll().stream()
+                .filter(p -> p.getId().equals(id))
+                .findFirst()
+                .orElse(null);
+        if (profile == null) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            profile.setAutoMode(true);
+            profileRepository.save(profile);
+            processService.startAutomatically(profile);
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage(), "id", id));
+        }
+        return ResponseEntity.ok(Map.of("message", "Instance started in auto mode", "id", id));
     }
 
     @PostMapping("/{id}/start-without-properties")
@@ -219,7 +242,18 @@ public class InstanceController {
     }
 
     @PostMapping("/{id}/stop")
-    public ResponseEntity<Map<String, String>> stopInstance(@PathVariable String id) {
+    public ResponseEntity<Map<String, String>> stopInstance(@PathVariable String id) throws Exception {
+        profileRepository.loadAll().stream()
+                .filter(profile -> profile.getId().equals(id))
+                .findFirst()
+                .ifPresent(profile -> {
+                    profile.setAutoMode(false);
+                    try {
+                        profileRepository.save(profile);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
         processService.stop(id);
         return ResponseEntity.ok(Map.of("message", "Instance stopped", "id", id));
     }
@@ -263,6 +297,8 @@ public class InstanceController {
         status.put("running", running);
         status.put("state", processService.getState(id));
         status.put("autoStart", profile.isAutoStart());
+        status.put("time", profile.getTime());
+        status.put("autoMode", profile.isAutoMode());
         status.put("databaseName", profile.getDatabaseName());
         status.put("properties", profile.getProperties());
         status.put("discordChannelId", profile.getDiscordChannelId());
@@ -709,6 +745,27 @@ public class InstanceController {
             var refreshedModules = instanceThreadConfigurationService.getModules(id);
             var availableTypes = instanceThreadConfigurationService.getAvailableTypes(id);
             return ResponseEntity.ok(new InstanceThreadConfigurationsResponse(id, definitions, refreshedModules, availableTypes));
+        } catch (RuntimeException e) {
+            return mapConfigException(e);
+        }
+    }
+
+    @PostMapping("/{id}/configs/export")
+    public ResponseEntity<?> exportInstanceConfigs(@PathVariable String id,
+                                                   @RequestBody(required = false) Map<String, Object> request) throws Exception {
+        if (profileRepository.findById(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        String exportPath = request == null ? null
+                : request.entrySet().stream()
+                        .filter(entry -> "export-config".equals(entry.getKey()) || "exportPath".equals(entry.getKey()) || "path".equals(entry.getKey()))
+                        .map(entry -> String.valueOf(entry.getValue()))
+                        .findFirst()
+                        .orElse(null);
+        try {
+            Map<String, Object> result = instanceConfigService.exportConfiguration(id, exportPath);
+            return ResponseEntity.ok(result);
         } catch (RuntimeException e) {
             return mapConfigException(e);
         }

@@ -30,6 +30,7 @@ public class InstanceConfigService {
 
     private final Map<String, CompletableFuture<List<ConfigDefinition>>> pendingRequests = new ConcurrentHashMap<>();
     private final Map<String, String> pendingRequestInstances = new ConcurrentHashMap<>();
+    private final Map<String, CompletableFuture<Map<String, Object>>> pendingExports = new ConcurrentHashMap<>();
 
     public InstanceConfigService(InstanceConfigStateRepository stateRepository,
                                  WorkerSocketHandler workerSocketHandler) {
@@ -111,6 +112,32 @@ public class InstanceConfigService {
         sendConfigRequest(instanceId, "request:thread:delete", term);
     }
 
+    public Map<String, Object> exportConfiguration(String instanceId, String exportPath) throws Exception {
+        String requestId = UUID.randomUUID().toString();
+        CompletableFuture<Map<String, Object>> future = new CompletableFuture<>();
+        pendingExports.put(requestId, future);
+
+        try {
+            CommandMessage message = new CommandMessage();
+            message.setId(requestId);
+            message.setType("request:config:export");
+            message.setFrom("conductor");
+            message.setTo(instanceId);
+            message.setTimestamp(System.currentTimeMillis());
+            message.setStatus(100);
+            message.setPayload(exportPath == null || exportPath.isBlank()
+                    ? Map.of("export-config", "export.properties")
+                    : Map.of("export-config", exportPath));
+
+            workerSocketHandler.send(instanceId, objectMapper.writeValueAsString(message));
+            return future.get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            throw new RuntimeException("Configuration export timed out", e);
+        } finally {
+            pendingExports.remove(requestId);
+        }
+    }
+
     private List<ConfigDefinition> sendConfigRequest(String instanceId, String type) throws Exception {
         return sendConfigRequest(instanceId, type, null);
     }
@@ -143,6 +170,22 @@ public class InstanceConfigService {
     }
 
     public void handleConfigResponse(CommandMessage response) {
+        if (response == null || response.getId() == null) {
+            return;
+        }
+
+        CompletableFuture<Map<String, Object>> exportFuture = pendingExports.get(response.getId());
+        if (exportFuture != null) {
+            if (response.getStatus() == 200) {
+                exportFuture.complete(objectMapper.convertValue(response.getPayload(),
+                        new TypeReference<Map<String, Object>>() {}));
+            } else {
+                String errorMsg = response.getError() != null ? response.getError() : "Unknown export error";
+                exportFuture.completeExceptionally(new RuntimeException("Config export failed: " + errorMsg));
+            }
+            return;
+        }
+
         if (response == null || response.getId() == null) {
             return;
         }

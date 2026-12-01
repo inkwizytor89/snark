@@ -25,7 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +63,10 @@ public class ConfigService implements ApplicationRunner {
     public void run(ApplicationArguments args) throws IOException {
         if (StringUtils.isNotBlank(propertiesPath)) {
             loadFromFile(propertiesPath);
+        }
+        if (args != null && args.containsOption("export-config")) {
+            List<String> exportPaths = args.getOptionValues("export-config");
+            exportConfiguration(exportPaths == null || exportPaths.isEmpty() ? null : exportPaths.get(0));
         }
     }
 
@@ -331,6 +338,58 @@ public class ConfigService implements ApplicationRunner {
         ThreadEntity savedThread = threadRepository.save(thread);
         log.info("Created thread '{}' in module '{} as {}'", savedThread.name, savedThread.module.name, savedThread.type);
         return savedThread;
+    }
+
+    @Transactional(readOnly = true)
+    public void exportConfiguration() throws IOException {
+        exportConfiguration(null);
+    }
+
+    @Transactional(readOnly = true)
+    public void exportConfiguration(String exportPath) throws IOException {
+        String targetPath = StringUtils.isBlank(exportPath) ? "export.properties" : exportPath.trim();
+        File target = new File(targetPath);
+        File parent = target.getAbsoluteFile().getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Cannot create export directory: " + parent.getAbsolutePath());
+        }
+
+        Properties exported = new Properties();
+        for (ModuleEntity module : moduleRepository.findAll()) {
+            String moduleName = module.name;
+            exported.setProperty(moduleName + ".main.time", nullToEmpty(module.time));
+            exported.setProperty(moduleName + ".main.conditions", nullToEmpty(module.conditions));
+        }
+
+        for (ThreadEntity thread : threadRepository.findAllWithModule()) {
+            if (thread.module == null) {
+                continue;
+            }
+            String prefix = thread.module.name + "." + thread.name + ".";
+            exported.setProperty(prefix + TYPE, nullToEmpty(thread.type));
+            exported.setProperty(prefix + TIME, nullToEmpty(thread.time));
+            exported.setProperty(prefix + PAUSE, nullToEmpty(thread.pause));
+            exported.setProperty(prefix + COMMAND_LIMIT, nullToEmpty(thread.commandLimit));
+            exported.setProperty(prefix + CONDITIONS, nullToEmpty(thread.conditions));
+        }
+
+        for (ConfigEntity config : configRepository.findAll()) {
+            if (config.thread == null || config.thread.module == null) {
+                continue;
+            }
+            String key = config.thread.module.name + "." + config.thread.name + "." + config.key;
+            exported.setProperty(key, nullToEmpty(config.value));
+        }
+
+        try (OutputStreamWriter writer = new OutputStreamWriter(
+                new FileOutputStream(target), StandardCharsets.ISO_8859_1)) {
+            exported.store(writer, "Exported configuration");
+        }
+        log.info("Exported {} configurations to file '{}'", exported.size(), target.getAbsolutePath());
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     @Transactional
