@@ -54,6 +54,8 @@ function initApp() {
     const globalSettingsFeedback = document.getElementById('globalSettingsFeedback');
 
     const configState = createEmptyConfigState();
+    const expandedConfigModules = new Set();
+    const expandedConfigThreads = new Set();
 
     if (window.ConfigModalRegistry && window.StringModal) {
         window.ConfigModalRegistry.register('String', window.StringModal);
@@ -831,16 +833,22 @@ function initApp() {
             .map((moduleName) => {
                 const threads = modules.get(moduleName) || new Map();
                 const module = moduleDefinitions.get(moduleName);
+                const moduleExpanded = expandedConfigModules.has(getConfigModuleExpansionKey(moduleName));
                 return `
                     <section class="config-module-card">
                         <div class="config-module-header">
-                            <div class="config-module-title">${escapeHtml(moduleName)}</div>
+                            <div class="config-module-heading">
+                                <button type="button" class="config-disclosure-button" data-config-action="toggle-module" data-module-name="${escapeHtml(moduleName)}" aria-expanded="${moduleExpanded}" aria-label="${moduleExpanded ? 'Collapse' : 'Expand'} module ${escapeHtml(moduleName)}">
+                                    <span class="config-disclosure-icon" aria-hidden="true"></span>
+                                </button>
+                                <div class="config-module-title">${escapeHtml(moduleName)}</div>
+                            </div>
                             <div class="config-header-actions">
                                 <button type="button" class="btn-secondary btn-small" data-config-action="open-add-config" data-module-name="${escapeHtml(module?.name || moduleName)}" data-thread-name="">Add config</button>
                                 <button type="button" class="btn-danger btn-small" data-config-action="delete-module" data-module-name="${escapeHtml(moduleName)}" ${configState.pendingMutation === `module-delete:${moduleName}` ? 'disabled' : ''}>${configState.pendingMutation === `module-delete:${moduleName}` ? '<span class="config-spinner"></span>Deleting...' : 'Delete module'}</button>
                             </div>
                         </div>
-                        <div class="config-thread-list">
+                        <div class="config-thread-list" ${moduleExpanded ? '' : 'hidden'}>
                             ${module ? renderModuleSettings(module) : ''}
                             ${[...threads.entries()]
                                 .sort((a, b) => a[0].localeCompare(b[0]))
@@ -853,6 +861,14 @@ function initApp() {
             .join('');
 
         return `<div class="config-groups">${moduleMarkup}</div>`;
+    }
+
+    function getConfigModuleExpansionKey(moduleName) {
+        return JSON.stringify([configState.instanceId, moduleName]);
+    }
+
+    function getConfigThreadExpansionKey(moduleName, threadName) {
+        return JSON.stringify([configState.instanceId, moduleName, threadName]);
     }
 
     function renderModuleSettings(module) {
@@ -898,6 +914,7 @@ function initApp() {
     }
 
     function renderConfigThread(moduleName, threadName, configs) {
+        const threadExpanded = expandedConfigThreads.has(getConfigThreadExpansionKey(moduleName, threadName));
         const description = configs.find((config) => config.threadDescription)?.threadDescription || '';
         const threadDefinition = (configState.threadDefinitions || []).find((definition) =>
             (definition.name || definition.thread) === threadName
@@ -913,6 +930,9 @@ function initApp() {
             <section class="config-thread-card">
                 <div class="config-thread-header">
                     <div class="config-thread-title">
+                        <button type="button" class="config-disclosure-button" data-config-action="toggle-thread" data-module-name="${escapeHtml(moduleName)}" data-thread-name="${escapeHtml(threadName)}" aria-expanded="${threadExpanded}" aria-label="${threadExpanded ? 'Collapse' : 'Expand'} thread ${escapeHtml(threadName)}">
+                            <span class="config-disclosure-icon" aria-hidden="true"></span>
+                        </button>
                         ${escapeHtml(threadName)}
                         ${threadType ? `<span class="config-thread-type" title="Thread type">${escapeHtml(threadType)}</span>` : ''}
                         ${helpIcon}
@@ -923,7 +943,7 @@ function initApp() {
                         <button type="button" class="btn-danger btn-small" data-config-action="delete-thread" data-module-name="${escapeHtml(moduleName)}" data-thread-name="${escapeHtml(threadName)}" ${configState.pendingMutation === `thread-delete:${moduleName}:${threadName}` ? 'disabled' : ''}>${configState.pendingMutation === `thread-delete:${moduleName}:${threadName}` ? '<span class="config-spinner"></span>Deleting...' : 'Delete thread'}</button>
                     </div>
                 </div>
-                <div class="config-thread-body">
+                <div class="config-thread-body" ${threadExpanded ? '' : 'hidden'}>
                     ${configs
                         .slice()
                         .sort((a, b) => String(a.key).localeCompare(String(b.key)))
@@ -2293,7 +2313,36 @@ function initApp() {
         }
         if (configAction) {
             const action = configAction.dataset.configAction;
-            if (action === 'open-add-config') {
+            if (action === 'toggle-module') {
+                const moduleName = configAction.dataset.moduleName;
+                const content = configAction.closest('.config-module-card')?.querySelector('.config-thread-list');
+                if (content) {
+                    content.hidden = !content.hidden;
+                    configAction.setAttribute('aria-expanded', String(!content.hidden));
+                    configAction.setAttribute('aria-label', `${content.hidden ? 'Expand' : 'Collapse'} module ${moduleName}`);
+                    const key = getConfigModuleExpansionKey(moduleName);
+                    if (content.hidden) {
+                        expandedConfigModules.delete(key);
+                    } else {
+                        expandedConfigModules.add(key);
+                    }
+                }
+            } else if (action === 'toggle-thread') {
+                const moduleName = configAction.dataset.moduleName;
+                const threadName = configAction.dataset.threadName;
+                const content = configAction.closest('.config-thread-card')?.querySelector('.config-thread-body');
+                if (content) {
+                    content.hidden = !content.hidden;
+                    configAction.setAttribute('aria-expanded', String(!content.hidden));
+                    configAction.setAttribute('aria-label', `${content.hidden ? 'Expand' : 'Collapse'} thread ${threadName}`);
+                    const key = getConfigThreadExpansionKey(moduleName, threadName);
+                    if (content.hidden) {
+                        expandedConfigThreads.delete(key);
+                    } else {
+                        expandedConfigThreads.add(key);
+                    }
+                }
+            } else if (action === 'open-add-config') {
                 openAddConfigModal(configAction.dataset.moduleName, configAction.dataset.threadName);
             } else if (action === 'refresh') {
                 loadConfigs(true);

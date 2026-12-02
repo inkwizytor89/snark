@@ -17,9 +17,12 @@ import java.util.stream.Stream;
 public class WorkerProcessLauncher {
 
     private final String configuredWorkerJar;
+    private final int serverPort;
 
-    public WorkerProcessLauncher(@Value("${conductor.worker:}") String configuredWorkerJar) {
+    public WorkerProcessLauncher(@Value("${conductor.worker:}") String configuredWorkerJar,
+                                 @Value("${server.port:8080}") int serverPort) {
         this.configuredWorkerJar = configuredWorkerJar;
+        this.serverPort = serverPort;
     }
 
     public Process launch(InstanceProfile profile, Path instanceDir) throws IOException {
@@ -47,10 +50,14 @@ public class WorkerProcessLauncher {
         command.add(workerJarPath);
         command.add("--instanceId=" + profile.getId());
         command.add("--instanceDir=" + instanceDir);
-        command.add("--managerUrl=ws://localhost:8080/ws");
+        command.add("--managerUrl=" + managerWebSocketUrl(serverPort));
         command.add("--server.port=" + WorkerRestPortResolver.resolve(profile.getId()));
 
         return new ProcessBuilder(command).start();
+    }
+
+    static String managerWebSocketUrl(int serverPort) {
+        return "ws://localhost:" + serverPort + "/ws";
     }
 
     private String resolveWorkerJar() throws IOException {
