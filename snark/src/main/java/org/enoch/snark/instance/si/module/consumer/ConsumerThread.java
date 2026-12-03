@@ -99,9 +99,7 @@ public class ConsumerThread extends AbstractThread implements Credentials {
             session = new GISession(config.getWebdriverPath(), workerLifecycle);
             wd = session.getWd();
         }
-        wd.setUrl(config.getUrl());
         wd.setHash(config.getHash());
-        wd.setServerName(config.getServer());
 
         if(!session.isNeededToRestart()) return;
 
@@ -210,11 +208,6 @@ public class ConsumerThread extends AbstractThread implements Credentials {
     @Override
     public String token() {
         return cacheEntryRepository.getValue(GF_TOKEN_PRODUCTION);
-    }
-
-    @Override
-    public String server() {
-        return config.getServer();
     }
 
     @Override

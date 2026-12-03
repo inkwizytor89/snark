@@ -117,15 +117,13 @@ public class SessionGIR extends GraphicalInterfaceReader {
         String serverWindow = null;
         try {
             wd.requireDriverAlive();
-            if(wd.getHash() != null && !wd.getHash().isEmpty()) {
-                String decoded = HashDecoder.decode(wd.getHash());
-                String[] serverDetails = decoded.split(";", 2);
-                if (serverDetails.length != 2 || serverDetails[0].isBlank() || serverDetails[1].isBlank()) {
-                    throw new IllegalArgumentException("Incorrect server hash: " + decoded);
-                }
-                wd.setServerName(serverDetails[0]);
-                wd.setUrl(serverDetails[1]);
+            String decoded = HashDecoder.decode(wd.getHash());
+            String[] serverDetails = decoded.split(";", 2);
+            if (serverDetails.length != 2 || serverDetails[0].isBlank() || serverDetails[1].isBlank()) {
+                throw new IllegalArgumentException("Incorrect server hash: " + decoded);
             }
+            wd.setServerName(serverDetails[0]);
+            wd.setUrl(serverDetails[1]);
             String serverName = wd.getServerName();
             List<WebElement> webElements = longFetchAll(By.xpath("//div[@role='row']"));
             java.util.Set<String> previousWindows = new java.util.HashSet<>(wd().getWindowHandles());

@@ -17,8 +17,6 @@ import java.util.List;
 public class ConsumerDefinition implements ThreadConfig {
 
     public static final String threadType = "consumer";
-    public static final String SERVER = "server";
-    public static final String URL = "url";
     public static final String HASH = "hash";
     public static final String LOGIN = "login";
     public static final String PASSWORD = "password";
@@ -29,9 +27,7 @@ public class ConsumerDefinition implements ThreadConfig {
     public static final String SOURCE = "source";
 
     private String source;
-    private String url;
     private String hash;
-    private String server;
     private String login;
     private String password;
     private String webdriverPath;
@@ -41,9 +37,7 @@ public class ConsumerDefinition implements ThreadConfig {
         for (ConfigDefinition config : threadDefinition().getConfigs())
             switch (config.getKey()) {
                 case SOURCE -> source = config.getValue();
-                case URL -> url = config.getValue();
                 case HASH -> hash = config.getValue();
-                case SERVER -> server = config.getValue();
                 case LOGIN -> login = config.getValue();
                 case PASSWORD -> password = config.getValue();
                 case WEBDRIVER_PATH -> webdriverPath = config.getValue();
@@ -56,9 +50,7 @@ public class ConsumerDefinition implements ThreadConfig {
         for (ConfigEntity config : configs) {
             switch (config.key) {
                 case SOURCE -> source = config.value;
-                case URL -> url = config.value;
                 case HASH -> hash = config.value;
-                case SERVER -> server = config.value;
                 case LOGIN -> login = config.value;
                 case PASSWORD -> password = config.value;
                 case WEBDRIVER_PATH -> webdriverPath = config.value;
@@ -73,12 +65,8 @@ public class ConsumerDefinition implements ThreadConfig {
         List<ConfigDefinition> configs = new ArrayList<>();
         configs.add(new ConfigDefinition(SOURCE, CoordinateExpressionService.NONE, Coordinate.class, false,
                 "Colony coordinate expression used to open fleet dispatch pages when the consumer starts."));
-        configs.add(new ConfigDefinition(URL, null, false,
-                "Game URL used to start the browser session."));
         configs.add(new ConfigDefinition(HASH, null, false,
                 "Hash identifier for the target server session."));
-        configs.add(new ConfigDefinition(SERVER, null, false,
-                "Server code or name used when opening the game session."));
         configs.add(new ConfigDefinition(LOGIN, "missing_value", false,
                 "Login name used for the player session."));
         configs.add(new ConfigDefinition(PASSWORD, "missing_value", false,
@@ -97,9 +85,7 @@ public class ConsumerDefinition implements ThreadConfig {
         for (ConfigDefinition config : definition.getConfigs()) {
             String value = switch (config.getKey()) {
                 case SOURCE -> source;
-                case URL -> url;
                 case HASH -> hash;
-                case SERVER -> server;
                 case LOGIN -> login;
                 case PASSWORD -> password;
                 case WEBDRIVER_PATH -> webdriverPath;

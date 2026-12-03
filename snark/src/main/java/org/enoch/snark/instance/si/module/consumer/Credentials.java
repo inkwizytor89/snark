@@ -6,7 +6,6 @@ public interface Credentials {
     String login();
     String password();
     String token();
-    String server();
     String hash();
     Duration restartDuration();
 }
