@@ -46,7 +46,10 @@ module, thread, key, and value from a property. A file can also use the
 The `main` thread name has a special configuration role: it is the container
 for entries intended as defaults for its module, rather than a worker thread to
 execute. Where module-default resolution is used, a value explicitly set on a
-specific thread takes precedence over the corresponding `main` value.
+specific thread takes precedence over the corresponding `main` value. Module
+configuration edits use `ConfigEntry` with `thread=main`; module `time` and
+`conditions` update the module's scheduling fields, while other keys are stored
+as entries on the `main` thread.
 
 ## Types and definitions
 
@@ -73,8 +76,12 @@ The tab groups configuration by module and thread. It can:
 - add a thread by choosing its type, module, and name;
 - add, edit, save, or delete config entries on a module's `main` container or
   on an individual thread;
-- edit module settings and save them;
+- edit module settings independently using each setting's type-specific editor,
+  Save, and Delete actions;
 - move a thread to another module, or delete a thread or an entire module.
+
+Deleting the built-in module `time` or `conditions` setting restores its
+default; deleting another module `main` entry removes that config entry.
 
 The GUI uses the type and description metadata returned by the worker to label
 settings and open type-specific editors when available. Export writes the

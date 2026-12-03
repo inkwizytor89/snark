@@ -874,39 +874,19 @@ function initApp() {
     function renderModuleSettings(module) {
         const moduleName = module.name || '';
         const configs = Array.isArray(module.configs) ? module.configs : [];
-        const fields = configs.map((config) => `
-            <div class="config-row">
-                <div class="config-key">
-                    <span class="config-key-name">${escapeHtml(config.key)}</span>
-                </div>
-                <div>
-                    <input
-                        type="text"
-                        class="config-value-input"
-                        data-module-config-name="${escapeHtml(moduleName)}"
-                        data-module-config-key="${escapeHtml(config.key)}"
-                        value="${escapeHtml(config.value ?? '')}"
-                    />
-                </div>
-                <div class="config-row-actions">
-                    <button
-                        type="button"
-                        class="btn-secondary btn-small config-type-button"
-                        data-config-action="open-module-config-modal"
-                        data-module-name="${escapeHtml(moduleName)}"
-                        data-module-config-key="${escapeHtml(config.key)}"
-                        title="Open ${escapeHtml(getConfigTypeLabel(config.type))} editor"
-                    >${escapeHtml(getConfigTypeLabel(config.type))}</button>
-                </div>
-            </div>
-        `).join('');
+        const fields = configs
+            .slice()
+            .sort((a, b) => String(a.key).localeCompare(String(b.key)))
+            .map((config) => renderConfigRow({
+                ...config,
+                module: moduleName,
+                thread: 'main'
+            }))
+            .join('');
         return `
             <section class="config-thread-card config-module-settings-card">
                 <div class="config-thread-header">
                     <div class="config-thread-title">Module settings</div>
-                    <div class="config-header-actions">
-                        <button type="button" class="btn-primary btn-small" data-config-action="save-module" data-module-name="${escapeHtml(moduleName)}" ${configState.pendingMutation === `module-save:${moduleName}` ? 'disabled' : ''}>${configState.pendingMutation === `module-save:${moduleName}` ? '<span class="config-spinner"></span>Saving...' : 'Save module'}</button>
-                    </div>
                 </div>
                 <div class="config-thread-body">${fields}</div>
             </section>
@@ -1048,7 +1028,21 @@ function initApp() {
     }
 
     function findConfigByRowKey(rowKey) {
-        return configState.configs.find((config) => getConfigRowKey(config) === rowKey) || null;
+        const config = configState.configs.find((item) => getConfigRowKey(item) === rowKey);
+        if (config) {
+            return config;
+        }
+
+        for (const module of configState.modules || []) {
+            const moduleConfig = (module.configs || [])
+                .map((item) => ({ ...item, module: module.name, thread: 'main' }))
+                .find((item) => getConfigRowKey(item) === rowKey);
+            if (moduleConfig) {
+                return moduleConfig;
+            }
+        }
+
+        return null;
     }
 
     function setConfigBanner(message, type) {
@@ -1280,32 +1274,6 @@ function initApp() {
         }
 
         renderInstanceDetails();
-    }
-
-    async function saveModuleConfig(moduleName) {
-        const inst = getSelectedInstance();
-        if (!inst) return;
-
-        const inputs = [...instanceDetails.querySelectorAll('[data-module-config-name]')]
-            .filter((input) => input.dataset.moduleConfigName === moduleName);
-        await executeConfirmedMutation(
-            `module-save:${moduleName}`,
-            async () => {
-                for (const input of inputs) {
-                    await apiRequestJson(`/api/instances/${encodeURIComponent(inst.id)}/modules/config`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            module: moduleName,
-                            thread: 'main',
-                            key: input.dataset.moduleConfigKey,
-                            value: input.value
-                        })
-                    });
-                }
-            },
-            'Module configs saved'
-        );
     }
 
     async function saveConfigRow(rowKey) {
@@ -2381,24 +2349,6 @@ function initApp() {
                         }
                     });
                 }
-            } else if (action === 'open-module-config-modal') {
-                const moduleName = configAction.dataset.moduleName;
-                const configKey = configAction.dataset.moduleConfigKey;
-                const module = (configState.modules || []).find((item) => normalizeModuleDisplayName(item.name) === normalizeModuleDisplayName(moduleName));
-                const config = module && (module.configs || []).find((item) => item.key === configKey);
-                const input = instanceDetails.querySelector(`[data-module-config-name="${CSS.escape(moduleName)}"][data-module-config-key="${CSS.escape(configKey)}"]`);
-                if (config && input) {
-                    window.ConfigModalRegistry.open(config.type, {
-                        key: config.key,
-                        value: input.value,
-                        type: config.type,
-                        typeLabel: getConfigTypeLabel(config.type),
-                        instanceId: selectedInstance || configState.instanceId,
-                        onConfirm: (newValue) => {
-                            input.value = newValue;
-                        }
-                    });
-                }
             } else if (action === 'save-row') {
                 saveConfigRow(configAction.dataset.rowKey);
             } else if (action === 'delete-row') {
@@ -2409,8 +2359,6 @@ function initApp() {
                 deleteThread(configAction.dataset.moduleName, configAction.dataset.threadName);
             } else if (action === 'delete-module') {
                 deleteModule(configAction.dataset.moduleName);
-            } else if (action === 'save-module') {
-                saveModuleConfig(configAction.dataset.moduleName);
             }
             return;
         }

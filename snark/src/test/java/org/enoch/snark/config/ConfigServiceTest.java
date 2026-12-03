@@ -102,6 +102,39 @@ class ConfigServiceTest {
     }
 
     @Test
+    void updateThreadsRoutesMainModuleSettingsToTheModule() {
+        ModuleRepository moduleRepository = mock(ModuleRepository.class);
+        ThreadRepository threadRepository = mock(ThreadRepository.class);
+        ConfigRepository configRepository = mock(ConfigRepository.class);
+        ModuleEntity module = new ModuleEntity("expedition");
+        when(moduleRepository.findByName("expedition")).thenReturn(Optional.of(module));
+
+        new ConfigService(moduleRepository, threadRepository, configRepository)
+                .updateThreads(List.of(new ConfigEntry("expedition", "main", "time", "off")));
+
+        assertEquals("off", module.time);
+        verify(moduleRepository).save(module);
+        verify(threadRepository, never()).find(anyString(), anyString());
+    }
+
+    @Test
+    void deletingMainModuleSettingRestoresItsDefault() {
+        ModuleRepository moduleRepository = mock(ModuleRepository.class);
+        ThreadRepository threadRepository = mock(ThreadRepository.class);
+        ConfigRepository configRepository = mock(ConfigRepository.class);
+        ModuleEntity module = new ModuleEntity("expedition");
+        module.time = "off";
+        when(moduleRepository.findByName("expedition")).thenReturn(Optional.of(module));
+
+        new ConfigService(moduleRepository, threadRepository, configRepository)
+                .deleteConfig(new ConfigEntry("expedition", "main", "time", ""));
+
+        assertEquals("on", module.time);
+        verify(moduleRepository).save(module);
+        verify(threadRepository, never()).find(anyString(), anyString());
+    }
+
+    @Test
     void persistsControlConfigAndUpdatesThreadTimestamp() {
         ModuleRepository moduleRepository = mock(ModuleRepository.class);
         ThreadRepository threadRepository = mock(ThreadRepository.class);
@@ -324,5 +357,27 @@ class ConfigServiceTest {
                 .findFirst().orElseThrow();
         assertEquals("explorer:2", shipsConfig.getValue());
         assertEquals(String.class, shipsConfig.getType());
+    }
+
+    @Test
+    void listConfigsLoadsThreadAndModuleForMutationResponse() {
+        ModuleRepository moduleRepository = mock(ModuleRepository.class);
+        ThreadRepository threadRepository = mock(ThreadRepository.class);
+        ConfigRepository configRepository = mock(ConfigRepository.class);
+        ModuleEntity module = new ModuleEntity("multi_module");
+        ThreadEntity thread = new ThreadEntity("main", module, "main");
+        org.enoch.snark.db.entity.ConfigEntity config =
+                new org.enoch.snark.db.entity.ConfigEntity(thread, "custom", "value");
+        when(configRepository.findAll()).thenReturn(List.of(config));
+
+        List<org.enoch.common.config.ConfigDefinition> definitions = new ConfigService(
+                moduleRepository, threadRepository, configRepository).listConfigs();
+
+        assertEquals(1, definitions.size());
+        assertEquals("multi_module", definitions.getFirst().getModule());
+        assertEquals("main", definitions.getFirst().getThread());
+        assertEquals("custom", definitions.getFirst().getKey());
+        assertEquals("value", definitions.getFirst().getValue());
+        verify(configRepository).findAll();
     }
 }

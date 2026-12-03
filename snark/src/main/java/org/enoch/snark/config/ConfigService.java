@@ -48,6 +48,8 @@ import static org.enoch.common.config.ThreadDefinition.MAIN;
 public class ConfigService implements ApplicationRunner {
 
     private static final String GLOBAL_MODULE = "global";
+    private static final String DEFAULT_MODULE_TIME = "on";
+    private static final String DEFAULT_MODULE_CONDITIONS = "";
     public static final String TEMPLATE = "template";
     private static List<ConfigEntry> configs = new ArrayList<>();
 
@@ -83,6 +85,11 @@ public class ConfigService implements ApplicationRunner {
                 boolean typeUpdate = "type".equalsIgnoreCase(term.getKey());
                 if (typeUpdate) {
                     term.setValue(ThreadType.resolveType(term.getValue()));
+                }
+
+                if (isModuleSetting(term)) {
+                    updateModuleSetting(term);
+                    continue;
                 }
 
                 ThreadEntity threadEntity = threadRepository.find(term.getModule(), term.getThread())
@@ -291,6 +298,7 @@ public class ConfigService implements ApplicationRunner {
         return String.class;
     }
 
+    @Transactional(readOnly = true)
     public List<ConfigDefinition> listConfigs() {
         return configRepository.findAll().stream()
                 .map(config -> new ConfigDefinition(
@@ -310,6 +318,19 @@ public class ConfigService implements ApplicationRunner {
 
     @Transactional
     public void deleteConfig(ConfigEntry term) {
+        if (isModuleSetting(term)) {
+            moduleRepository.findByName(term.getModule()).ifPresent(module -> {
+                if (TIME.equalsIgnoreCase(term.getKey())) {
+                    module.time = DEFAULT_MODULE_TIME;
+                } else {
+                    module.conditions = DEFAULT_MODULE_CONDITIONS;
+                }
+                module.updated = LocalDateTime.now();
+                moduleRepository.save(module);
+            });
+            return;
+        }
+
         threadRepository.find(term.getModule(), term.getThread()).ifPresent(thread ->
                 configRepository.findByThreadAndKey(thread, term.getKey())
                         .ifPresent(config -> {
@@ -317,6 +338,29 @@ public class ConfigService implements ApplicationRunner {
                             thread.updated = LocalDateTime.now();
                             threadRepository.save(thread);
                         }));
+    }
+
+    private boolean isModuleSetting(ConfigEntry term) {
+        return term != null
+                && MAIN.equals(term.getThread())
+                && (TIME.equalsIgnoreCase(term.getKey()) || CONDITIONS.equalsIgnoreCase(term.getKey()));
+    }
+
+    private void updateModuleSetting(ConfigEntry term) {
+        if (term.getModule() == null || term.getModule().isBlank()
+                || term.getValue() == null) {
+            throw new IllegalArgumentException("Module and value are required");
+        }
+
+        ModuleEntity module = moduleRepository.findByName(term.getModule())
+                .orElseGet(() -> moduleRepository.save(new ModuleEntity(term.getModule())));
+        if (TIME.equalsIgnoreCase(term.getKey())) {
+            module.time = term.getValue();
+        } else {
+            module.conditions = term.getValue();
+        }
+        module.updated = LocalDateTime.now();
+        moduleRepository.save(module);
     }
 
     @Transactional

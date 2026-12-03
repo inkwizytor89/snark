@@ -529,6 +529,9 @@ public class SnarkWebSocketClient {
         } catch (IllegalArgumentException e) {
             return buildConfigMutationResponse(incoming, 400, e.getMessage());
         } catch (RuntimeException e) {
+            System.err.println("[WS][ERROR] Failed to mutate configuration: type="
+                    + incoming.getType() + ", id=" + incoming.getId() + ", error=" + e.getMessage());
+            e.printStackTrace(System.err);
             return buildConfigMutationResponse(incoming, 500, "Failed to mutate configuration.");
         }
     }
