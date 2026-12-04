@@ -9,8 +9,11 @@ import org.enoch.snark.db.repository.ConfigRepository;
 import org.enoch.snark.db.repository.ModuleRepository;
 import org.enoch.snark.db.repository.ThreadRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.time.LocalDateTime;
@@ -115,6 +118,65 @@ class ConfigServiceTest {
         assertEquals("off", module.time);
         verify(moduleRepository).save(module);
         verify(threadRepository, never()).find(anyString(), anyString());
+    }
+
+    @Test
+    void loadingPropertiesFileOverridesExistingModuleTime(@TempDir Path tempDir) throws Exception {
+        ModuleRepository moduleRepository = mock(ModuleRepository.class);
+        ThreadRepository threadRepository = mock(ThreadRepository.class);
+        ConfigRepository configRepository = mock(ConfigRepository.class);
+        ModuleEntity module = new ModuleEntity("multi_module");
+        module.time = "04:00?20M-23:59";
+        when(moduleRepository.findByName("multi_module")).thenReturn(Optional.of(module));
+
+        Path propertiesFile = tempDir.resolve("server.properties");
+        Files.writeString(propertiesFile, "multi_module.main.time=03:00?20M-23:59\n");
+
+        new ConfigService(moduleRepository, threadRepository, configRepository)
+                .loadFromFile(propertiesFile.toString());
+
+        assertEquals("03:00?20M-23:59", module.time);
+        verify(moduleRepository).save(module);
+        verify(threadRepository, never()).find(anyString(), anyString());
+    }
+
+    @Test
+    void loadingRootAndTemplatePropertiesAppliesQualifiedTimeToItsModule(@TempDir Path tempDir) throws Exception {
+        ModuleRepository moduleRepository = mock(ModuleRepository.class);
+        ThreadRepository threadRepository = mock(ThreadRepository.class);
+        ConfigRepository configRepository = mock(ConfigRepository.class);
+        ModuleEntity global = new ModuleEntity("global");
+        ModuleEntity multiModule = new ModuleEntity("multi_module");
+        multiModule.time = "04:00?20M-23:59";
+        when(moduleRepository.findByName("global")).thenReturn(Optional.of(global));
+        when(moduleRepository.findByName("multi_module")).thenReturn(Optional.of(multiModule));
+        when(threadRepository.find(anyString(), anyString())).thenReturn(Optional.empty());
+        when(threadRepository.save(any(ThreadEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(configRepository.save(any(org.enoch.snark.db.entity.ConfigEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Path globalTemplate = tempDir.resolve("global.properties");
+        Path multiTemplate = tempDir.resolve("multi.properties");
+        Path propertiesFile = tempDir.resolve("server.properties");
+        Files.writeString(globalTemplate, "main.time=on\n");
+        Files.writeString(multiTemplate, "");
+        Files.writeString(propertiesFile, """
+                multi_module.main.time=03:00?20M-23:59
+                main.template=%s
+                multi_module.main.template=%s
+                """.formatted(toPropertiesPath(globalTemplate), toPropertiesPath(multiTemplate)));
+
+        new ConfigService(moduleRepository, threadRepository, configRepository)
+                .loadFromFile(propertiesFile.toString());
+
+        assertEquals("on", global.time);
+        assertEquals("03:00?20M-23:59", multiModule.time);
+        verify(moduleRepository).save(multiModule);
+    }
+
+    private String toPropertiesPath(Path path) {
+        return path.toAbsolutePath().toString().replace('\\', '/');
     }
 
     @Test

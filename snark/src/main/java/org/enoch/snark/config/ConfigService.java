@@ -354,13 +354,18 @@ public class ConfigService implements ApplicationRunner {
 
         ModuleEntity module = moduleRepository.findByName(term.getModule())
                 .orElseGet(() -> moduleRepository.save(new ModuleEntity(term.getModule())));
+        String previousValue;
         if (TIME.equalsIgnoreCase(term.getKey())) {
+            previousValue = module.time;
             module.time = term.getValue();
         } else {
+            previousValue = module.conditions;
             module.conditions = term.getValue();
         }
         module.updated = LocalDateTime.now();
         moduleRepository.save(module);
+        log.info("Updated module config: module='{}', key='{}', previousValue='{}', value='{}'.",
+                module.name, term.getKey(), previousValue, term.getValue());
     }
 
     @Transactional
@@ -438,8 +443,10 @@ public class ConfigService implements ApplicationRunner {
 
     @Transactional
     public void loadFromFile(String propertiesPath) throws IOException {
-        List<ConfigEntry> loadedConfigs = loadConfig(propertiesPath);
-        if (loadedConfigs != null) {
+        List<ConfigEntry> importedConfigs = new ImportProperties().loadFromFile(propertiesPath);
+        if (areConfigsChanged(configs, importedConfigs)) {
+            configs = new ArrayList<>(importedConfigs);
+            List<ConfigEntry> loadedConfigs = new ArrayList<>(configs);
             updateThreads(loadedConfigs);
             log.info("Loaded {} configurations from file '{}'", loadedConfigs.size(), propertiesPath);
         } else {
@@ -476,7 +483,38 @@ public class ConfigService implements ApplicationRunner {
         Properties properties = new Properties();
         properties.load(fileInputStream);
         fileInputStream.close();
-        return properties.stringPropertyNames().stream()
-                .map(s -> ConfigEntry.parse(s, properties.getProperty(s), defaultModule)).toList();
+        List<ConfigEntry> entries = new ArrayList<>();
+        for (String key : properties.stringPropertyNames()) {
+            ConfigEntry entry = parseConfigEntry(key, properties.getProperty(key), defaultModule);
+            if (MAIN.equals(entry.getThread())
+                    && (TIME.equalsIgnoreCase(entry.getKey()) || CONDITIONS.equalsIgnoreCase(entry.getKey()))) {
+                log.info("Parsed module setting: file='{}', property='{}', module='{}', key='{}'.",
+                        file.getAbsolutePath(), key, entry.getModule(), entry.getKey());
+            }
+            entries.add(entry);
+        }
+        return entries;
+    }
+
+    private static ConfigEntry parseConfigEntry(String property, String value, String defaultModule) {
+        String[] parts = property.split("\\.", -1);
+        ConfigEntry entry = new ConfigEntry();
+        if (parts.length == 1) {
+            entry.setModule(defaultModule);
+            entry.setThread(MAIN);
+            entry.setKey(parts[0]);
+        } else if (parts.length == 2) {
+            entry.setModule(defaultModule);
+            entry.setThread(parts[0]);
+            entry.setKey(parts[1]);
+        } else if (parts.length == 3) {
+            entry.setModule(parts[0]);
+            entry.setThread(parts[1]);
+            entry.setKey(parts[2]);
+        } else {
+            throw new IllegalArgumentException("Invalid configuration property key: " + property);
+        }
+        entry.setValue(value);
+        return entry;
     }
 }
