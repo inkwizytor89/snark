@@ -23,16 +23,10 @@ import org.enoch.snark.db.repository.ThreadRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.time.LocalDateTime;
 import static org.enoch.common.config.ConfigDefinition.COMMAND_LIMIT;
 import static org.enoch.common.config.ConfigDefinition.CONDITIONS;
@@ -47,10 +41,8 @@ import static org.enoch.common.config.ThreadDefinition.MAIN;
 @Order(1)
 public class ConfigService implements ApplicationRunner {
 
-    private static final String GLOBAL_MODULE = "global";
     private static final String DEFAULT_MODULE_TIME = "on";
     private static final String DEFAULT_MODULE_CONDITIONS = "";
-    public static final String TEMPLATE = "template";
     private static List<ConfigEntry> configs = new ArrayList<>();
 
     private final ModuleRepository moduleRepository;
@@ -396,54 +388,15 @@ public class ConfigService implements ApplicationRunner {
 
     @Transactional(readOnly = true)
     public void exportConfiguration(String exportPath) throws IOException {
-        String targetPath = StringUtils.isBlank(exportPath) ? "export.properties" : exportPath.trim();
-        File target = new File(targetPath);
-        File parent = target.getAbsoluteFile().getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            throw new IOException("Cannot create export directory: " + parent.getAbsolutePath());
-        }
-
-        Properties exported = new Properties();
-        for (ModuleEntity module : moduleRepository.findAll()) {
-            String moduleName = module.name;
-            exported.setProperty(moduleName + ".main.time", nullToEmpty(module.time));
-            exported.setProperty(moduleName + ".main.conditions", nullToEmpty(module.conditions));
-        }
-
-        for (ThreadEntity thread : threadRepository.findAllWithModule()) {
-            if (thread.module == null) {
-                continue;
-            }
-            String prefix = thread.module.name + "." + thread.name + ".";
-            exported.setProperty(prefix + TYPE, nullToEmpty(thread.type));
-            exported.setProperty(prefix + TIME, nullToEmpty(thread.time));
-            exported.setProperty(prefix + PAUSE, nullToEmpty(thread.pause));
-            exported.setProperty(prefix + COMMAND_LIMIT, nullToEmpty(thread.commandLimit));
-            exported.setProperty(prefix + CONDITIONS, nullToEmpty(thread.conditions));
-        }
-
-        for (ConfigEntity config : configRepository.findAll()) {
-            if (config.thread == null || config.thread.module == null) {
-                continue;
-            }
-            String key = config.thread.module.name + "." + config.thread.name + "." + config.key;
-            exported.setProperty(key, nullToEmpty(config.value));
-        }
-
-        try (OutputStreamWriter writer = new OutputStreamWriter(
-                new FileOutputStream(target), StandardCharsets.ISO_8859_1)) {
-            exported.store(writer, "Exported configuration");
-        }
-        log.info("Exported {} configurations to file '{}'", exported.size(), target.getAbsolutePath());
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
+        ConfigFiles.exportConfiguration(exportPath,
+                moduleRepository.findAll(),
+                threadRepository.findAllWithModule(),
+                configRepository.findAll());
     }
 
     @Transactional
     public void loadFromFile(String propertiesPath) throws IOException {
-        List<ConfigEntry> importedConfigs = new ImportProperties().loadFromFile(propertiesPath);
+        List<ConfigEntry> importedConfigs = ConfigFiles.loadFromFile(propertiesPath);
         if (areConfigsChanged(configs, importedConfigs)) {
             configs = new ArrayList<>(importedConfigs);
             List<ConfigEntry> loadedConfigs = new ArrayList<>(configs);
@@ -454,67 +407,11 @@ public class ConfigService implements ApplicationRunner {
         }
     }
 
-    private List<ConfigEntry> loadConfig(String propertiesPath) throws IOException {
-        List<ConfigEntry> globals = loadConfigsFromFile(propertiesPath, GLOBAL_MODULE);
-        List<ConfigEntry> result = new ArrayList<>(globals);
-        for (ConfigEntry term : globals)
-            if(TEMPLATE.equals(term.getKey()) && !StringUtils.isEmpty(term.getValue())) {
-                result.addAll(loadConfigsFromFile(term.getValue(), term.getModule()));
-            }
-        if (areConfigsChanged(configs, result)) {
-            configs = result;
-            return new ArrayList<>(configs);
-        } else return null;
-    }
-
     private boolean areConfigsChanged(List<ConfigEntry> configs, List<ConfigEntry> result) {
         if(configs.size() != result.size()) return true;
         for(int i = 0; i < configs.size(); i++)
             if (!configs.get(i).getValue().equals(result.get(i).getValue()))
                 return true;
         return false;
-    }
-
-    private static List<ConfigEntry> loadConfigsFromFile(String propertiesPath, String defaultModule) throws IOException {
-        File file = new File(propertiesPath);
-        if(!file.exists() || !file.isFile()) throw new RuntimeException("File "+file.getAbsolutePath()+" is incorrect");
-
-        FileInputStream fileInputStream = new FileInputStream(file);
-        Properties properties = new Properties();
-        properties.load(fileInputStream);
-        fileInputStream.close();
-        List<ConfigEntry> entries = new ArrayList<>();
-        for (String key : properties.stringPropertyNames()) {
-            ConfigEntry entry = parseConfigEntry(key, properties.getProperty(key), defaultModule);
-            if (MAIN.equals(entry.getThread())
-                    && (TIME.equalsIgnoreCase(entry.getKey()) || CONDITIONS.equalsIgnoreCase(entry.getKey()))) {
-                log.info("Parsed module setting: file='{}', property='{}', module='{}', key='{}'.",
-                        file.getAbsolutePath(), key, entry.getModule(), entry.getKey());
-            }
-            entries.add(entry);
-        }
-        return entries;
-    }
-
-    private static ConfigEntry parseConfigEntry(String property, String value, String defaultModule) {
-        String[] parts = property.split("\\.", -1);
-        ConfigEntry entry = new ConfigEntry();
-        if (parts.length == 1) {
-            entry.setModule(defaultModule);
-            entry.setThread(MAIN);
-            entry.setKey(parts[0]);
-        } else if (parts.length == 2) {
-            entry.setModule(defaultModule);
-            entry.setThread(parts[0]);
-            entry.setKey(parts[1]);
-        } else if (parts.length == 3) {
-            entry.setModule(parts[0]);
-            entry.setThread(parts[1]);
-            entry.setKey(parts[2]);
-        } else {
-            throw new IllegalArgumentException("Invalid configuration property key: " + property);
-        }
-        entry.setValue(value);
-        return entry;
     }
 }
