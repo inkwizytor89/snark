@@ -53,7 +53,7 @@ public class CommandDeque {
         return commandsToView;
     }
 
-    protected synchronized boolean isEmpty() {
+    public synchronized boolean isEmpty() {
         return peek().isEmpty() && actualProcessedCommand == null;
     }
 

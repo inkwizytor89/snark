@@ -90,6 +90,7 @@ public class ConsumerThread extends AbstractThread implements Credentials {
         } finally {
             if (commandDeque != null) {
                 commandDeque.release();
+                if(!commandDeque.isEmpty()) pause.update("0S");
             }
         }
     }
