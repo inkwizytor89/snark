@@ -41,7 +41,12 @@ At startup, `ConfigService` reads the configured properties file, converts each
 property into a [`ConfigEntry`](../../common/src/main/java/org/enoch/common/config/ConfigEntry.java),
 and applies the entries to the database. `ConfigEntry.parse(...)` separates the
 module, thread, key, and value from a property. A file can also use the
-`global.template` property to include another properties file.
+`global.template` property to include another properties file. Entries from an
+included file are prepended to the entries already collected; when that file
+includes another template, the nested file's entries are prepended first.
+Consequently, nested template entries precede their containing template's
+entries, and included entries precede entries from the file that references
+them.
 
 The `main` thread name has a special configuration role: it is the container
 for entries intended as defaults for its module, rather than a worker thread to

@@ -124,7 +124,9 @@ public final class ConfigFiles {
                 if (TEMPLATE.equals(entry.getKey())
                         && entry.getValue() != null
                         && !entry.getValue().isBlank()) {
-                    loadFile(Path.of(entry.getValue()), entry.getModule(), activeFiles, entries);
+                    List<ConfigEntry> templateEntries = new ArrayList<>();
+                    loadFile(Path.of(entry.getValue()), entry.getModule(), activeFiles, templateEntries);
+                    entries.addAll(0, templateEntries);
                 }
             }
         } finally {

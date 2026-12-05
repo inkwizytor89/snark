@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ConfigFilesTest {
 
     @Test
-    void loadsTemplatesRecursivelyInlineAndPreservesPropertyOrder(@TempDir Path tempDir) throws Exception {
+    void prependsTemplateEntriesRecursivelyAndPreservesPropertyOrder(@TempDir Path tempDir) throws Exception {
         Path root = tempDir.resolve("server.properties");
         Path moduleTemplate = tempDir.resolve("multi.properties");
         Path childTemplate = tempDir.resolve("child.properties");
@@ -39,12 +39,12 @@ class ConfigFilesTest {
         List<ConfigEntry> entries = ConfigFiles.loadFromFile(root.toString());
 
         assertEquals(List.of(
-                "global.main.before=root-before",
-                "multi_module.main.template=" + toPropertiesPath(moduleTemplate),
+                "child.worker.time=on",
                 "multi_module.main.first=module-first",
                 "child.main.template=" + toPropertiesPath(childTemplate),
-                "child.worker.time=on",
                 "multi_module.worker.pause=10S",
+                "global.main.before=root-before",
+                "multi_module.main.template=" + toPropertiesPath(moduleTemplate),
                 "global.main.after=root-after"
         ), entries.stream().map(ConfigEntry::toString).toList());
     }
