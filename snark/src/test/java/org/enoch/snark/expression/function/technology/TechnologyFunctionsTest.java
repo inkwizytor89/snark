@@ -10,6 +10,7 @@ import org.enoch.snark.db.repository.PlayerRepository;
 import org.enoch.snark.db.repository.TargetRepository;
 import org.enoch.snark.expression.ExpressionCache;
 import org.enoch.snark.expression.ExpressionService;
+import org.enoch.snark.expression.function.sql.SqlFunctions;
 import org.enoch.snark.instance.model.to.Planet;
 import org.enoch.snark.instance.service.PlanetDataService;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,7 @@ class TechnologyFunctionsTest {
                 cacheEntryRepository,
                 colonyRepository,
                 playerRepository,
+                mock(SqlFunctions.class),
                 mock(TargetRepository.class),
                 mock(PlanetDataService.class)
         );

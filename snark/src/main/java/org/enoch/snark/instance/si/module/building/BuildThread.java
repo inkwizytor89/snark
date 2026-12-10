@@ -27,6 +27,9 @@ import static org.enoch.snark.action.command.FollowingAction.DELAY_TO_FLEET_BACK
 import static org.enoch.snark.action.command.FollowingAction.DELAY_TO_FLEET_THERE;
 import static org.enoch.snark.instance.model.to.Resources.nothing;
 
+/**
+ * See {@code doc/domain/thread/build.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class BuildThread extends AbstractThread {
 

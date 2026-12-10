@@ -13,6 +13,9 @@ import java.util.LinkedList;
 import java.util.Queue;
 import java.util.logging.Logger;
 
+/**
+ * See {@code doc/domain/thread/scan.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class ScanThread extends AbstractThread {
 

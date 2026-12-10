@@ -12,6 +12,7 @@ import org.enoch.snark.expression.function.coordinate.Base;
 import org.enoch.snark.expression.function.coordinate.Colonies;
 import org.enoch.snark.expression.function.coordinate.CycleTrip;
 import org.enoch.snark.expression.function.coordinate.Swarn;
+import org.enoch.snark.expression.function.sql.SqlFunctions;
 import org.enoch.snark.expression.function.technology.TechnologyFunctions;
 import org.enoch.snark.instance.model.action.condition.AbstractCondition;
 import org.enoch.snark.instance.model.to.PlanetData;
@@ -70,6 +71,7 @@ public class ExpressionService {
     private final CacheEntryRepository cacheEntryRepository;
     private final ColonyRepository colonyRepository;
     private final PlayerRepository playerRepository;
+    private final SqlFunctions sqlFunctions;
     private final TargetRepository targetRepository;
     private final PlanetDataService planetDataService;
     
@@ -353,6 +355,7 @@ public class ExpressionService {
         
         // Add all provided variables
         context.forEach((key, value) -> spelContext.setVariable(key, convertToVariable(value, context)));
+        spelContext.setVariable("sql", sqlFunctions);
 
         Colonies.setRepository(colonyRepository);
         Colonies.setRepository(planetDataService);

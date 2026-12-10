@@ -15,7 +15,9 @@ import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.repository.CacheEntryRepository;
 import org.enoch.snark.db.repository.ColonyRepository;
 import org.enoch.snark.db.repository.PlayerRepository;
+import org.enoch.snark.db.repository.QueryService;
 import org.enoch.snark.db.repository.TargetRepository;
+import org.enoch.snark.expression.function.sql.SqlFunctions;
 import org.enoch.common.type.Ship;
 import org.enoch.snark.instance.model.to.EventFleet;
 import org.enoch.snark.instance.model.to.Planet;
@@ -57,10 +59,39 @@ class ExpressionServiceTest {
                 cacheEntryRepository,
                 colonyRepository,
                 mock(PlayerRepository.class),
+                mock(SqlFunctions.class),
                 targetRepository,
                 planetDataService
         );
         expressionService.invalidateAll();
+    }
+
+    @Test
+    @DisplayName("Should execute SQL query through expression")
+    void testSqlQueryExpression() {
+        QueryService queryService = mock(QueryService.class);
+        CacheEntryRepository cacheEntryRepository = mock(CacheEntryRepository.class);
+        String query = "Colony|SELECT c.* FROM colonies c WHERE c.type = 'MOON'";
+        when(queryService.runString(query)).thenReturn(List.of("colony"));
+        when(cacheEntryRepository.findAll()).thenReturn(List.of());
+        expressionService = new ExpressionService(
+                new ExpressionCache(),
+                cacheEntryRepository,
+                colonyRepository,
+                mock(PlayerRepository.class),
+                new SqlFunctions(queryService),
+                mock(TargetRepository.class),
+                planetDataService
+        );
+
+        List<?> result = expressionService.evaluateNoCached(
+                "#sql.evaluateSql(\"Colony|SELECT c.* FROM colonies c WHERE c.type = 'MOON'\")",
+                Map.of(),
+                List.class
+        );
+
+        assertEquals(List.of("colony"), result);
+        verify(queryService).runString(query);
     }
 
     @Test

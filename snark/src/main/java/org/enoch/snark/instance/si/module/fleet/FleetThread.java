@@ -29,6 +29,9 @@ import static java.util.Collections.singletonList;
 import static org.enoch.snark.instance.model.to.ShipsMap.*;
 import static org.enoch.snark.instance.si.module.ThreadMap.*;
 
+/**
+ * See {@code doc/domain/thread/fleet.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class FleetThread extends AbstractThread {
 

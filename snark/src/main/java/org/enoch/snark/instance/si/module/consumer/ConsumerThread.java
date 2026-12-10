@@ -31,6 +31,9 @@ import static org.enoch.snark.action.command.status.ExecutionIssue.*;
 import static org.enoch.snark.action.command.status.ExecutionStatus.*;
 import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.GF_TOKEN_PRODUCTION;
 
+/**
+ * See {@code doc/domain/thread/consumer.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class ConsumerThread extends AbstractThread implements Credentials {
 

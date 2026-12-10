@@ -16,6 +16,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.enoch.snark.action.command.status.ExecutionStatus.IN_PROGRESS;
 
+/**
+ * See {@code doc/domain/thread/queue-simulator.md} for the thread's behavior and configuration.
+ */
 @Slf4j
 public class QueueSimulatorThread extends AbstractThread {
 

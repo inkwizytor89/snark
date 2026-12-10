@@ -8,23 +8,26 @@ import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.common.SleepUtil;
 import org.enoch.snark.db.repository.CacheEntryRepository;
 import org.enoch.snark.db.repository.ConfigRepository;
-import org.enoch.snark.db.repository.QueryService;
 import org.enoch.snark.instance.si.module.AbstractThread;
-import org.hibernate.exception.SQLGrammarException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.enoch.snark.instance.si.module.ThreadMap.*;
 
+/**
+ * See {@code doc/domain/thread/define.md} for the thread's behavior and configuration.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class DefineThread extends AbstractThread {
 
     public static final String threadType = DefineDefinition.THREAD_TYPE;
     public static final String NOT_NULL_STRATEGY = DefineDefinition.NOT_NULL_STRATEGY;
+    public static final String ARRAY_SEPARATOR = ";";
 
-    private final QueryService queryService;
     private final CacheEntryRepository cacheEntryRepository;
     private final ConfigRepository configRepository;
     private DefineDefinition config;
@@ -46,21 +49,19 @@ public class DefineThread extends AbstractThread {
         threadEntity.configs.stream()
                 .filter(threadConfig -> !ignoredKeys.contains(threadConfig.key))
                 .forEach(threadConfig -> {
-                    try {
-                        String result = String.join(ARRAY_SEPARATOR, queryService.runString(threadConfig.value));
-                        String strategy = config.getStrategy() == null
-                                ? Strings.EMPTY
-                                : config.getStrategy().toLowerCase();
-                        if(StringUtils.isEmpty(result) && NOT_NULL_STRATEGY.equals(strategy)) {
-                            return;
-                        }
-                        String oldValue = cacheEntryRepository.getValue(threadConfig.key);
-                        if(oldValue == null || !oldValue.equals(result)) {
-                            cacheEntryRepository.setValue(threadConfig.key, result);
-                        }
-                    } catch (SQLGrammarException e) {
-                        System.err.println(e.getMessage());
-                        SleepUtil.secondsToSleep(30L);
+                    Object evaluated = expressionService.evaluate(threadConfig.value, Map.of(), Object.class);
+                    String result = evaluated instanceof List<?> values
+                            ? values.stream().map(String::valueOf).collect(Collectors.joining(ARRAY_SEPARATOR))
+                            : evaluated == null ? "" : evaluated.toString();
+                    String strategy = config.getStrategy() == null
+                            ? Strings.EMPTY
+                            : config.getStrategy().toLowerCase();
+                    if(StringUtils.isEmpty(result) && NOT_NULL_STRATEGY.equals(strategy)) {
+                        return;
+                    }
+                    String oldValue = cacheEntryRepository.getValue(threadConfig.key);
+                    if(oldValue == null || !oldValue.equals(result)) {
+                        cacheEntryRepository.setValue(threadConfig.key, result);
                     }
                 });
     }

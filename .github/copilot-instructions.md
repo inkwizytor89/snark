@@ -42,6 +42,19 @@ Keep comments clear, brief, and factual. Do not mix English and Polish in projec
 - Expression functions: see [doc/domain/Expression.md](../doc/domain/Expression.md) for the complete list of supported SpEL functions, their parameters, and return types.
 - Configuration model: see [doc/domain/Configs.md](../doc/domain/Configs.md) for modules, threads, config entries, file import/export, types, the GUI Configs tab, and runtime activation.
 - Configuration service: see [doc/domain/ConfigService.md](../doc/domain/ConfigService.md) for module, thread, and configuration management operations.
+- Threads: see the thread-specific guides in [doc/domain/thread](../doc/domain/thread); each guide describes a thread's purpose, configuration, and usage examples.
+  - Build: builds structures on selected colonies and can arrange resource transport; see [doc/domain/thread/build.md](../doc/domain/thread/build.md).
+  - Consumer: maintains the browser game session and processes queued commands; see [doc/domain/thread/consumer.md](../doc/domain/thread/consumer.md).
+  - Defense: monitors hostile fleets and can trigger alarms or fleet-retreat actions; see [doc/domain/thread/defense.md](../doc/domain/thread/defense.md).
+  - Define: evaluates configured expressions and stores their results in the cache; see [doc/domain/thread/define.md](../doc/domain/thread/define.md).
+  - Event: is intended to track event-count changes and notify when the count increases; see [doc/domain/thread/event.md](../doc/domain/thread/event.md).
+  - Expedition: plans expeditions from selected colonies using a configured ship composition; see [doc/domain/thread/expedition.md](../doc/domain/thread/expedition.md).
+  - Fleet: creates fleet dispatch plans from configured sources, targets, missions, and conditions; see [doc/domain/thread/fleet.md](../doc/domain/thread/fleet.md).
+  - Hunting: is intended to monitor active players and prioritize potential hunt targets; see [doc/domain/thread/hunting.md](../doc/domain/thread/hunting.md).
+  - Queue simulator: processes queued commands locally for simulation without browser or network access; see [doc/domain/thread/queue-simulator.md](../doc/domain/thread/queue-simulator.md).
+  - Scan: is intended to select unscanned targets in a configured area for discovery; see [doc/domain/thread/scan.md](../doc/domain/thread/scan.md).
+  - Space: analyzes configured galaxy/system ranges and schedules galaxy-data refreshes; see [doc/domain/thread/space.md](../doc/domain/thread/space.md).
+  - Update: refreshes navigator, colony, fleet, and message state used by other threads; see [doc/domain/thread/update.md](../doc/domain/thread/update.md).
 
 ### Architecture
 

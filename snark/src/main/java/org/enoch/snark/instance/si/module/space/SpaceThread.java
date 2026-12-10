@@ -24,6 +24,9 @@ import java.util.stream.Collectors;
 import static java.util.Collections.singletonList;
 import static org.enoch.snark.instance.si.module.ThreadMap.*;
 
+/**
+ * See {@code doc/domain/thread/space.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class SpaceThread extends AbstractThread {
 

@@ -7,6 +7,9 @@ import org.enoch.snark.instance.si.module.AbstractThread;
 
 import java.util.ArrayList;
 
+/**
+ * See {@code doc/domain/thread/hunting.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class HuntingThread extends AbstractThread {
 

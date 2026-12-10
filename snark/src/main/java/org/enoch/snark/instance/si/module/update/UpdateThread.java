@@ -22,6 +22,9 @@ import java.util.stream.Collectors;
 import static org.enoch.snark.instance.model.types.FleetDirectionType.THERE;
 import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
 
+/**
+ * See {@code doc/domain/thread/update.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class UpdateThread extends AbstractThread {
 

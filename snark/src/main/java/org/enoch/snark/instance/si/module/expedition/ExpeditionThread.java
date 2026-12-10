@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
 import static org.enoch.common.type.Ship.*;
 import static org.enoch.snark.instance.model.to.ShipsMap.NO_SHIPS;
 
+/**
+ * See {@code doc/domain/thread/expedition.md} for the thread's behavior and configuration.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class ExpeditionThread extends AbstractThread {

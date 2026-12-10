@@ -27,6 +27,9 @@ import static org.enoch.snark.instance.si.QueueRunType.CRITICAL;
 import static org.enoch.snark.instance.model.to.Resources.everything;
 import static org.enoch.snark.instance.si.module.consumer.gi.types.Mission.*;
 
+/**
+ * See {@code doc/domain/thread/defense.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class DefenseThread extends AbstractThread {
 

@@ -133,3 +133,5 @@ Research is read from the main player. Buildings and lifeform buildings are read
 `ExpressionService.evaluate(expression, context, returnType)` and `evaluateNoCached(...)` make the entries in `context` available as SpEL variables. Refer to a variable as `#variableName`; values can be strings, objects, or collections. A string context value containing `#` is itself evaluated as a SpEL expression before being added to the context. Cached database entries are also added as variables.
 
 `evaluate` caches results for the configured TTL; `evaluateNoCached` does not. Both parse general SpEL expressions, so standard SpEL property access, operators, and function composition can be combined with the registered functions on this page.
+
+SQL-backed expressions can call `#sql.evaluateSql(query)`. The query argument uses the format accepted by `QueryService.runString`, for example `#sql.evaluateSql("Colony|SELECT c.* FROM colonies c WHERE c.type = 'MOON'")`. The method returns a list of strings that can be used by configuration expressions.

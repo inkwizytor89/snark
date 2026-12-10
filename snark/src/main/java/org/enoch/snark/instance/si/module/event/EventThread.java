@@ -5,6 +5,9 @@ import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.db.repository.ConfigRepository;
 import org.enoch.snark.instance.si.module.AbstractThread;
 
+/**
+ * See {@code doc/domain/thread/event.md} for the thread's behavior and configuration.
+ */
 @RequiredArgsConstructor
 public class EventThread extends AbstractThread {
 
