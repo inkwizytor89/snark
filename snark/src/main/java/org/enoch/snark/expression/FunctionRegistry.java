@@ -8,6 +8,7 @@ import org.enoch.snark.expression.function.coordinate.Base;
 import org.enoch.snark.expression.function.coordinate.Colonies;
 import org.enoch.snark.expression.function.coordinate.SpelFunctionWrapper;
 import org.enoch.snark.expression.function.eventfleet.EventFleetFunctions;
+import org.enoch.snark.expression.function.json.JsonFunctions;
 import org.enoch.snark.expression.function.list.ListFunctions;
 import org.enoch.snark.expression.function.technology.TechnologyFunctions;
 import org.enoch.snark.instance.model.to.EventFleet;
@@ -41,7 +42,7 @@ public class FunctionRegistry {
                 "allPositionsFunc", "all_positions", "swap", "farm", "next", "prev",
                 "space", "swapStr", "swapFunc", "spaceStr", "spaceFunc", "cacheKey",
                 "cache_key", "eventFleetFilter", "event_fleet_filter", "first",
-                "endingPlanet"
+                "endingPlanet", "toJson"
         );
     }
 
@@ -58,6 +59,7 @@ public class FunctionRegistry {
         // These functions return coordinates/planets/moons
         registerCoordinateFunctions(context);
         registerNavigationFunctions(context);
+        registerJsonFunctions(context);
 
         // ============ CONDITION FUNCTIONS ============
         // These functions create AbstractCondition instances
@@ -74,6 +76,10 @@ public class FunctionRegistry {
     private static void registerNavigationFunctions(StandardEvaluationContext context) throws NoSuchMethodException {
         context.registerFunction("isExpeditionFreeSlot",
                 Navigator.class.getDeclaredMethod("isExpeditionFreeSlot"));
+    }
+
+    private static void registerJsonFunctions(StandardEvaluationContext context) throws NoSuchMethodException {
+        context.registerFunction("toJson", JsonFunctions.class.getDeclaredMethod("toJson", Object.class));
     }
 
     /** Register coordinate-related functions. */

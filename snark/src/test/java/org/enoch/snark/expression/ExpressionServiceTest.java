@@ -1,5 +1,7 @@
 package org.enoch.snark.expression;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.enoch.snark.instance.model.action.condition.AbstractCondition;
 import org.enoch.snark.instance.model.action.condition.AreShipsCondition;
 import org.enoch.snark.instance.model.action.condition.HasFleetSlotsCondition;
@@ -119,6 +121,52 @@ class ExpressionServiceTest {
         } finally {
             Navigator.getInstance().informAboutEventFleets(List.of());
         }
+    }
+
+    @Test
+    @DisplayName("Should serialize expression results as JSON")
+    void testToJsonFunction() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        Navigator.getInstance().informAboutEventFleets(List.of());
+        assertEquals("[]", expressionService.evaluateNoCached(
+                "#toJson(#eventFleetFilter({}))",
+                Map.of(),
+                String.class
+        ));
+
+        EventFleet firstFleet = eventFleet("120001");
+        EventFleet secondFleet = eventFleet("150000");
+        Navigator.getInstance().informAboutEventFleets(List.of(firstFleet, secondFleet));
+
+        try {
+            String json = expressionService.evaluateNoCached(
+                    "#toJson(#eventFleetFilter({}))",
+                    Map.of(),
+                    String.class
+            );
+            JsonNode result = objectMapper.readTree(json);
+
+            assertEquals(2, result.size());
+            assertEquals("120001", result.get(0).get("detailsFleet").asText());
+            assertEquals(false, result.get(0).get("isHostile").asBoolean());
+            assertTrue(result.get(0).get("arrivalTime").asText().contains("T"));
+            assertEquals("150000", result.get(1).get("detailsFleet").asText());
+        } finally {
+            Navigator.getInstance().informAboutEventFleets(List.of());
+        }
+    }
+
+    private EventFleet eventFleet(String detailsFleet) {
+        EventFleet fleet = new EventFleet();
+        fleet.arrivalTime = java.time.LocalDateTime.now().plusHours(1);
+        fleet.mission = Mission.TRANSPORT;
+        fleet.iconMovement = FleetDirectionType.THERE;
+        fleet.originFleet = ColonyType.PLANET;
+        fleet.coordsOrigin = "[1:1:1]";
+        fleet.destFleet = ColonyType.PLANET;
+        fleet.destCoords = "[1:1:2]";
+        fleet.detailsFleet = detailsFleet;
+        return fleet;
     }
 
     @Test

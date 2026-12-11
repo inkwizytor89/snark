@@ -20,6 +20,7 @@ This page is the reference for the SpEL functions registered by [`FunctionRegist
 | Get coordinates from a cache entry | `#cacheKey(...)` |
 | Filter or inspect event fleets | `#eventFleetFilter(...)`, `#endingPlanet(...)` |
 | Work with a list | `#first(...)` |
+| Serialize an expression result as JSON | `#toJson(...)` |
 | Check expedition availability | `#isExpeditionFreeSlot()` |
 | Build an action condition | Functions in [Conditions](#conditions) |
 | Compare a technology level | `#hasTechnologyGreaterThan(...)`, `#hasTechnologyLessThan(...)` |
@@ -90,6 +91,17 @@ With an empty filter map, `eventFleetFilter` returns the current event-fleet lis
 | Function | Description | Parameters | Returns |
 |---|---|---|---|
 | `#first(values)` | Returns the first element in a non-empty list. | `values` — required; `List<T>` | `T`, the list element type |
+
+## JSON serialization
+
+| Function | Description | Parameters | Returns |
+|---|---|---|---|
+| `#toJson(value)` | Serializes a value or collection to JSON using Jackson. Java date/time values are written as ISO-8601 strings. | `value` — required; any Jackson-serializable object | JSON `String` |
+
+Use this when a Define entry should store structured data rather than its normal
+string representation. For example,
+`#toJson(#eventFleetFilter({isHostile: false}))` returns a JSON array of matching
+event-fleet objects; if none match, it returns `[]`.
 
 ## Expedition availability
 
