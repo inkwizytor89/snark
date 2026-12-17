@@ -1,5 +1,6 @@
 package org.enoch.snark.instance.model.to;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.enoch.snark.instance.si.module.consumer.gi.types.Mission;
 import org.enoch.snark.instance.model.types.ColonyType;
 import org.enoch.snark.instance.model.types.FleetDirectionType;
@@ -49,6 +50,15 @@ public class EventFleet {
             return new Planet(destCoords, destFleet);
         }
         return new Planet(coordsOrigin, originFleet);
+    }
+
+    @JsonProperty("target")
+    public String target() {
+        if(FleetDirectionType.THERE.equals(iconMovement) &&
+                (Mission.STATIONED.equals(mission) || (Mission.TRANSPORT.equals(mission)))) {
+            return new Planet(destCoords, destFleet).toString();
+        }
+        return new Planet(coordsOrigin, originFleet).toString();
     }
 
     public Planet getFrom() {

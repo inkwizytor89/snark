@@ -19,8 +19,8 @@ This page is the reference for the SpEL functions registered by [`FunctionRegist
 | Convert or move coordinates | `#planets(...)`, `#moons(...)`, `#swap(...)`, `#farm(...)`, `#next(...)`, `#prev(...)`, `#space(...)` |
 | Get coordinates from a cache entry | `#cacheKey(...)` |
 | Filter or inspect event fleets | `#eventFleetFilter(...)`, `#endingPlanet(...)` |
-| Work with a list | `#first(...)` |
-| Serialize an expression result as JSON | `#toJson(...)` |
+| Work with a list | `#first(...)`, `#onlyOne(...)` |
+| Serialize or read a JSON result | `#toJson(...)`, `#jsonField(...)` |
 | Check expedition availability | `#isExpeditionFreeSlot()` |
 | Build an action condition | Functions in [Conditions](#conditions) |
 | Compare a technology level | `#hasTechnologyGreaterThan(...)`, `#hasTechnologyLessThan(...)` |
@@ -91,6 +91,8 @@ With an empty filter map, `eventFleetFilter` returns the current event-fleet lis
 | Function | Description | Parameters | Returns |
 |---|---|---|---|
 | `#first(values)` | Returns the first element in a non-empty list. | `values` — required; `List<T>` | `T`, the list element type |
+| `#onlyOne(values)` | Returns the element only when the list contains exactly one item. | `values` — required; `List<T>` | `T` when size is one; `null` when empty or containing multiple items |
+| `#exist(value)` | Checks whether an object is not `null`. | `value` — required; any object | `Boolean`: `true` for non-null values, `false` for `null` |
 
 ## JSON serialization
 
@@ -102,6 +104,16 @@ Use this when a Define entry should store structured data rather than its normal
 string representation. For example,
 `#toJson(#eventFleetFilter({isHostile: false}))` returns a JSON array of matching
 event-fleet objects; if none match, it returns `[]`.
+When combined with `#onlyOne(...)`, zero or multiple matches produce the JSON
+value `null`.
+
+| Function | Description | Parameters | Returns |
+|---|---|---|---|
+| `#jsonField(json, fieldName)` | Reads a named field from a JSON object or from each object in a JSON array. | `json` — required; JSON `String`; `fieldName` — required; field name `String` | Field value as a scalar/object, or `List<Object>` for a JSON array |
+
+For example, `#jsonField(#friendlyFleet, 'destCoords')` returns the destination
+coordinates from every object in the cached JSON array. Missing fields, invalid
+JSON, and array items that are not objects fail with an error.
 
 ## Expedition availability
 

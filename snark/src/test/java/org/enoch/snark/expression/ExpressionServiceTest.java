@@ -156,6 +156,90 @@ class ExpressionServiceTest {
         }
     }
 
+    @Test
+    @DisplayName("Should extract a field from a JSON object or each object in an array")
+    void testJsonFieldFunction() {
+        String json = "[{\"destCoords\":\"p[1:2:3]\",\"isHostile\":false},"
+                + "{\"destCoords\":\"m[1:2:4]\",\"isHostile\":true}]";
+
+        List<?> destinations = expressionService.evaluateNoCached(
+                "#jsonField('" + json + "', 'destCoords')",
+                Map.of(),
+                List.class
+        );
+        Boolean isHostile = expressionService.evaluateNoCached(
+                "#jsonField('{\"isHostile\":false}', 'isHostile')",
+                Map.of(),
+                Boolean.class
+        );
+        List<?> emptyArray = expressionService.evaluateNoCached(
+                "#jsonField('[]', 'destCoords')",
+                Map.of(),
+                List.class
+        );
+
+        assertEquals(List.of("p[1:2:3]", "m[1:2:4]"), destinations);
+        assertFalse(isHostile);
+        assertEquals(List.of(), emptyArray);
+    }
+
+    @Test
+    @DisplayName("Should reject missing fields and invalid JSON")
+    void testJsonFieldFunctionRejectsInvalidInput() {
+        assertThrows(IllegalStateException.class, () -> expressionService.evaluateNoCached(
+                "#jsonField('{\"present\":true}', 'missing')",
+                Map.of(),
+                Object.class
+        ));
+        assertThrows(IllegalStateException.class, () -> expressionService.evaluateNoCached(
+                "#jsonField('not-json', 'field')",
+                Map.of(),
+                Object.class
+        ));
+    }
+
+    @Test
+    @DisplayName("Should expose onlyOne as an expression function")
+    void testOnlyOneFunction() {
+        String onlyValue = expressionService.evaluateNoCached(
+                "#onlyOne({'single'})",
+                Map.of(),
+                String.class
+        );
+        Object multipleValues = expressionService.evaluateNoCached(
+                "#onlyOne({'first', 'second'})",
+                Map.of(),
+                Object.class
+        );
+        String noMatchingValue = expressionService.evaluateNoCached(
+                "#toJson(#onlyOne(#eventFleetFilter({})))",
+                Map.of(),
+                String.class
+        );
+
+        assertEquals("single", onlyValue);
+        assertNull(multipleValues);
+        assertEquals("null", noMatchingValue);
+    }
+
+    @Test
+    @DisplayName("Should expose exist as an expression function")
+    void testExistFunction() {
+        Boolean existingValue = expressionService.evaluateNoCached(
+                "#exist('value')",
+                Map.of(),
+                Boolean.class
+        );
+        Boolean missingValue = expressionService.evaluateNoCached(
+                "#exist(null)",
+                Map.of(),
+                Boolean.class
+        );
+
+        assertTrue(existingValue);
+        assertFalse(missingValue);
+    }
+
     private EventFleet eventFleet(String detailsFleet) {
         EventFleet fleet = new EventFleet();
         fleet.arrivalTime = java.time.LocalDateTime.now().plusHours(1);

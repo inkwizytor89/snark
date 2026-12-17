@@ -41,8 +41,8 @@ public class FunctionRegistry {
                 "all_planets", "planets", "all_moons", "moons", "all", "none",
                 "allPositionsFunc", "all_positions", "swap", "farm", "next", "prev",
                 "space", "swapStr", "swapFunc", "spaceStr", "spaceFunc", "cacheKey",
-                "cache_key", "eventFleetFilter", "event_fleet_filter", "first",
-                "endingPlanet", "toJson"
+                "cache_key", "eventFleetFilter", "event_fleet_filter", "first", "onlyOne",
+                "exist", "endingPlanet", "toJson", "jsonField"
         );
     }
 
@@ -80,6 +80,8 @@ public class FunctionRegistry {
 
     private static void registerJsonFunctions(StandardEvaluationContext context) throws NoSuchMethodException {
         context.registerFunction("toJson", JsonFunctions.class.getDeclaredMethod("toJson", Object.class));
+        context.registerFunction("jsonField",
+                JsonFunctions.class.getDeclaredMethod("jsonField", String.class, String.class));
     }
 
     /** Register coordinate-related functions. */
@@ -114,6 +116,8 @@ public class FunctionRegistry {
         context.registerFunction("event_fleet_filter",
                 EventFleetFunctions.class.getDeclaredMethod("filter", Map.class));
         context.registerFunction("first", ListFunctions.class.getDeclaredMethod("first", List.class));
+        context.registerFunction("onlyOne", ListFunctions.class.getDeclaredMethod("onlyOne", List.class));
+        context.registerFunction("exist", ListFunctions.class.getDeclaredMethod("exist", Object.class));
         context.registerFunction("endingPlanet",
                 EventFleetFunctions.class.getDeclaredMethod("endingPlanet", EventFleet.class));
     }
