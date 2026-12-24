@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conductor - Widgets</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="widgets-page">
+    <main class="widgets-content">
+        <h1>Widgets</h1>
+        <section class="widgets-area" aria-labelledby="timeSchedulerTitle">
+            <h2 id="timeSchedulerTitle">TimeSchedulerWidget</h2>
+            <div class="widgets-example">
+                <div id="timeSchedulerWidget"></div>
+                <div class="widgets-controls">
+                    <div class="widgets-value">
+                        <span>getValue():</span>
+                        <output id="timeSchedulerValue" aria-live="polite"></output>
+                    </div>
+                    <form id="timeSchedulerForm">
+                        <label class="placeholder-field" for="timeSchedulerInput">
+                            <span>Initial value</span>
+                            <input type="text" id="timeSchedulerInput" autocomplete="off">
+                        </label>
+                        <button type="submit" class="btn-primary">Create widget</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+    <script src="/js/widgets/TimeSchedulerWidget.js"></script>
+    <script src="/js/widgets-page.js"></script>
+</body>
+</html>

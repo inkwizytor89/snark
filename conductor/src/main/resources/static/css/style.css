@@ -1177,6 +1177,106 @@ select option:hover {
     margin-top: 18px;
 }
 
+.time-scheduler-buttons {
+    display: inline-flex;
+    gap: 4px;
+    max-width: 100%;
+}
+
+.time-scheduler-buttons .is-active {
+    background: rgba(0, 212, 255, 0.2);
+    border-color: #00d4ff;
+    color: #fff;
+}
+
+.time-scheduler-plan {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.time-scheduler-dialog {
+    width: min(560px, calc(100% - 32px));
+    margin: auto;
+    color: #e0e0e0;
+}
+
+.time-scheduler-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.65);
+}
+
+.time-scheduler-example {
+    margin: 10px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.widgets-page {
+    height: auto;
+    min-height: 100vh;
+    overflow: auto;
+}
+
+.widgets-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+}
+
+.widgets-content h1 {
+    color: #00d4ff;
+    margin-bottom: 20px;
+}
+
+.widgets-area {
+    background: rgba(45, 45, 68, 0.8);
+    border: 1px solid #404060;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.widgets-area h2 {
+    color: #00d4ff;
+    font-size: 18px;
+    margin-bottom: 20px;
+}
+
+.widgets-example {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.widgets-controls {
+    min-width: 0;
+}
+
+.widgets-value {
+    margin-bottom: 20px;
+    overflow-wrap: anywhere;
+}
+
+.widgets-value span {
+    font-weight: bold;
+}
+
+.widgets-controls form {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+}
+
+.widgets-controls label {
+    flex: 1;
+    min-width: 0;
+}
+
+@media (max-width: 700px) {
+    .widgets-example {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
     width: 8px;

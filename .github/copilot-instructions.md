@@ -63,6 +63,7 @@ Keep comments clear, brief, and factual. Do not mix English and Polish in projec
 - Action processing in snark: see [doc/architecture/Action processing in snark.md](../doc/architecture/Action%20processing%20in%20snark.md) for the command transfer object, dispatcher, and consumer-thread flow.
 - Conductor-worker WebSocket contract: see [doc/architecture/WebSocket protocol.md](../doc/architecture/WebSocket%20protocol.md) for message envelopes, registration, status responses, and compatibility rules.
 - Status communication implementation and follow-up: see [doc/architecture/Status communication evolution plan.md](../doc/architecture/Status%20communication%20evolution%20plan.md) for bounded status summaries, pushed updates, colony pagination, and remaining migration work.
+- WWW widgets: see [doc/architecture/WWW widgets.md](../doc/architecture/WWW%20widgets.md) for the conductor's web widgets and their test page.
 - Thread system: see [doc/architecture/Thread system.md](../doc/architecture/Thread%20system.md) for threads, modules, configuration resolution, and the config property format.
 
 ### Decisions
