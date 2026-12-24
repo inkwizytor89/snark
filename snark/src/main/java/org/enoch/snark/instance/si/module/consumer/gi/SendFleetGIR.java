@@ -35,14 +35,11 @@ public class SendFleetGIR extends GraphicalInterfaceReader {
         super(wd);
     }
 
-    @Deprecated
-    public void sendFleetDeprecated(FleetEntity fleet) {
-        sendFleet(fleet);
-    }
     public ExecutionIssue sendFleet(FleetEntity fleet) {
 
         if(toWeakPlayer()) return TO_WEAK_PLAYER;
         SleepUtil.pause();
+        wd().findElement(By.id("missionButton" + fleet.mission.getValue())).click();
         final WebElement sendFleet = wd().findElement(By.id("sendFleet"));
         try {
             new WebDriverWait(wd(), Duration.ofSeconds(2))

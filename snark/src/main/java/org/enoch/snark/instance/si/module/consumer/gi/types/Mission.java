@@ -11,6 +11,7 @@ import static java.util.Collections.singletonList;
 import static org.enoch.snark.instance.si.module.ThreadMap.ARRAY_SEPARATOR;
 
 public enum Mission {
+    TRAVEL("id=missionButton16", 16),
     EXPEDITION("id=missionButton15", 15),
     COLONIZATION("id=missionButton7", 7),
     RECYCLE("id=missionButton8", 8),
@@ -65,6 +66,8 @@ public enum Mission {
         String string = input.toLowerCase();
         if(string.contains(EXPEDITION.name().toLowerCase()) || string.contains("ekspedycja")) {
             return EXPEDITION;
+        } else if(string.contains(TRAVEL.name().toLowerCase()) || string.contains("podróż")) {
+            return TRAVEL;
         } else if(string.contains(STATIONED.name().toLowerCase()) || string.contains("stacjonuj")) {
             return STATIONED;
         } else if(string.contains(TRANSPORT.name().toLowerCase()) || string.contains("transportuj")) {
