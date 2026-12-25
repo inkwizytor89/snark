@@ -20,6 +20,8 @@ function initApp() {
     const stopVersions = new Map();
     const coordinatesState = new Map();
     const commandsState = new Map();
+    const expressionsState = new Map();
+    const cacheEntriesStates = new Map();
 
     const createSection = document.getElementById('createInstanceForm');
     const createToggleBtn = document.getElementById('createToggleBtn');
@@ -295,6 +297,12 @@ function initApp() {
 
             if (previousSelection !== selectedInstance) {
                 syncConfigStateSelection();
+                if (activeDetailsTab === 'expressions' && selectedInstance) {
+                    loadExpressionCache(selectedInstance);
+                }
+                if (activeDetailsTab === 'cache-entries' && selectedInstance) {
+                    loadCacheEntries(selectedInstance);
+                }
             }
 
             renderInstances();
@@ -456,6 +464,13 @@ function initApp() {
     function renderInstanceDetails() {
         const inst = getSelectedInstance();
         const schedulerState = inst && schedulerStates.get(inst.id);
+        const focusedExpressionField = instanceDetails.contains(document.activeElement)
+            ? document.activeElement.dataset.expressionField : null;
+        const focusedCacheField = instanceDetails.contains(document.activeElement)
+            ? document.activeElement.dataset.cacheEntryField : null;
+        const focusedField = focusedExpressionField || focusedCacheField;
+        const selectionStart = focusedField ? document.activeElement.selectionStart : null;
+        const selectionEnd = focusedField ? document.activeElement.selectionEnd : null;
 
         if (inst && activeDetailsTab === 'overview' && schedulerState
                 && schedulerState.widget.dialog.open) {
@@ -476,6 +491,8 @@ function initApp() {
                     <button type="button" class="detail-tab ${activeDetailsTab === 'coordinates' ? 'is-active' : ''}" data-detail-tab="coordinates">Coordinates</button>
                     <button type="button" class="detail-tab ${activeDetailsTab === 'configs' ? 'is-active' : ''}" data-detail-tab="configs">Configs</button>
                     <button type="button" class="detail-tab ${activeDetailsTab === 'commands' ? 'is-active' : ''}" data-detail-tab="commands">Commands</button>
+                    <button type="button" class="detail-tab ${activeDetailsTab === 'expressions' ? 'is-active' : ''}" data-detail-tab="expressions">Expressions</button>
+                    <button type="button" class="detail-tab ${activeDetailsTab === 'cache-entries' ? 'is-active' : ''}" data-detail-tab="cache-entries">CacheEntries</button>
                 </div>
                 <div class="detail-tab-panel">
                     ${activeDetailsTab === 'configs'
@@ -484,12 +501,221 @@ function initApp() {
                             ? renderCoordinatesTab(inst)
                             : activeDetailsTab === 'commands'
                                 ? renderCommandsTab(inst)
-                                : renderOverviewTab(inst)}
+                                : activeDetailsTab === 'expressions'
+                                    ? renderExpressionsTab(inst)
+                                    : activeDetailsTab === 'cache-entries'
+                                        ? renderCacheEntriesTab(inst)
+                                        : renderOverviewTab(inst)}
                 </div>
             </div>
         `;
         if (activeDetailsTab === 'overview') {
             renderTimeScheduler(inst);
+        }
+        if ((focusedExpressionField && activeDetailsTab === 'expressions')
+                || (focusedCacheField && activeDetailsTab === 'cache-entries')) {
+            const selector = focusedExpressionField
+                ? `[data-expression-field="${focusedExpressionField}"]`
+                : `[data-cache-entry-field="${focusedCacheField}"]`;
+            const field = instanceDetails.querySelector(selector);
+            if (field) {
+                field.focus();
+                field.setSelectionRange(selectionStart, selectionEnd);
+            }
+        }
+    }
+
+    function getCacheEntriesState(instanceId) {
+        if (!cacheEntriesStates.has(instanceId)) {
+            cacheEntriesStates.set(instanceId, {
+                key: '', value: '', entries: [], status: 'idle', loadError: '', putError: '',
+                result: '', saving: false, version: 0
+            });
+        }
+        return cacheEntriesStates.get(instanceId);
+    }
+
+    function renderCacheEntriesTab(inst) {
+        const state = getCacheEntriesState(inst.id);
+        const emptyMessage = state.status === 'error' ? 'Cache entries unavailable'
+            : state.status === 'loading' ? 'Loading cache entries...'
+                : state.status === 'idle' ? 'Cache entries not loaded' : 'No cache entries';
+        const rows = state.entries.map((entry) => `
+            <tr>
+                <td>${escapeHtml(entry.id)}</td>
+                <td>${escapeHtml(entry.key)}</td>
+                <td>${entry.value === null ? '<em>null</em>' : escapeHtml(entry.value)}</td>
+                <td>${escapeHtml(entry.created)}</td>
+                <td>${escapeHtml(entry.updated)}</td>
+            </tr>
+        `).join('');
+        return `
+            <div class="expression-form">
+                <label>Key<input type="text" data-cache-entry-field="key" value="${escapeHtml(state.key)}"></label>
+                <label>Value<input type="text" data-cache-entry-field="value" value="${escapeHtml(state.value)}"></label>
+                <button type="button" class="btn-primary" data-cache-entry-action="put" ${state.saving ? 'disabled' : ''}>
+                    ${state.saving ? 'Saving...' : 'Put'}
+                </button>
+            </div>
+            ${state.putError ? `<div class="config-feedback is-error">${escapeHtml(state.putError)}</div>` : ''}
+            ${state.result ? `<div class="config-feedback is-success">${escapeHtml(state.result)}</div>` : ''}
+            ${state.loadError ? `<div class="config-feedback is-error">${escapeHtml(state.loadError)}</div>` : ''}
+            <div class="expression-table-wrapper">
+                <table class="expression-table" data-cache-entries-table>
+                    <thead><tr><th>ID</th><th>Key</th><th>Value</th><th>Created</th><th>Updated</th></tr></thead>
+                    <tbody>${rows || `<tr><td colspan="5">${emptyMessage}</td></tr>`}</tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    async function loadCacheEntries(instanceId) {
+        const state = getCacheEntriesState(instanceId);
+        const version = ++state.version;
+        state.status = 'loading';
+        state.loadError = '';
+        if (selectedInstance === instanceId && activeDetailsTab === 'cache-entries') renderInstanceDetails();
+        try {
+            const payload = await apiRequestJson(`/api/instances/${encodeURIComponent(instanceId)}/expressions/cache-entries`);
+            if (state.version !== version) return;
+            if (!Array.isArray(payload?.entries)) throw new Error('Invalid cache entries response');
+            state.entries = payload.entries;
+            state.status = 'loaded';
+        } catch (error) {
+            if (state.version !== version) return;
+            state.entries = [];
+            state.status = 'error';
+            state.loadError = `Failed to load cache entries: ${error.message}`;
+        }
+        if (selectedInstance === instanceId && activeDetailsTab === 'cache-entries') renderInstanceDetails();
+    }
+
+    async function putCacheEntry(instanceId) {
+        const state = getCacheEntriesState(instanceId);
+        if (state.saving) return;
+        state.result = '';
+        state.putError = '';
+        if (!state.key.trim()) {
+            state.putError = 'Key is required';
+            renderInstanceDetails();
+            return;
+        }
+        state.saving = true;
+        renderInstanceDetails();
+        try {
+            const payload = await apiRequestJson(`/api/instances/${encodeURIComponent(instanceId)}/expressions/cache-entries`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: state.key, value: state.value })
+            });
+            if (payload?.success !== true) throw new Error('Instance did not confirm the save');
+            state.result = 'Cache entry saved';
+            await loadCacheEntries(instanceId);
+        } catch (error) {
+            state.putError = `Failed to save cache entry: ${error.message}`;
+        } finally {
+            state.saving = false;
+            if (selectedInstance === instanceId && activeDetailsTab === 'cache-entries') renderInstanceDetails();
+        }
+    }
+
+    function getExpressionsState(instanceId) {
+        if (!expressionsState.has(instanceId)) {
+            expressionsState.set(instanceId, {
+                expression: '', context: '{"key1":"value1","key2":"value2"}', returnType: 'String',
+                entries: [], status: 'idle', cacheError: '', evaluationError: '', result: null,
+                evaluating: false, cacheVersion: 0
+            });
+        }
+        return expressionsState.get(instanceId);
+    }
+
+    function renderExpressionsTab(inst) {
+        const state = getExpressionsState(inst.id);
+        const emptyMessage = state.status === 'error' ? 'Cache unavailable'
+            : state.status === 'loading' ? 'Loading cache...'
+                : state.status === 'idle' ? 'Cache not loaded' : 'No cached expressions';
+        const rows = state.entries.map((entry) => `
+            <tr>
+                <td>${escapeHtml(entry.keys.join(', '))}</td>
+                <td>${escapeHtml(entry.value)}</td>
+                <td>${escapeHtml(entry.expiresAt)}</td>
+            </tr>
+        `).join('');
+        return `
+            <div class="expression-form">
+                <label>Expression<input type="text" data-expression-field="expression" value="${escapeHtml(state.expression)}"></label>
+                <label>Context (JSON)<input type="text" data-expression-field="context" value="${escapeHtml(state.context)}"></label>
+                <label>Return type<input type="text" data-expression-field="returnType" value="${escapeHtml(state.returnType)}"></label>
+                <button type="button" class="btn-primary" data-expression-action="evaluate" ${state.evaluating ? 'disabled' : ''}>
+                    ${state.evaluating ? 'Evaluating...' : 'Evaluate'}
+                </button>
+            </div>
+            ${state.evaluationError ? `<div class="config-feedback is-error">${escapeHtml(state.evaluationError)}</div>` : ''}
+            ${state.result !== null ? `<div class="expression-result">Result: ${escapeHtml(state.result)}</div>` : ''}
+            ${state.cacheError ? `<div class="config-feedback is-error">${escapeHtml(state.cacheError)}</div>` : ''}
+            ${state.status === 'loading' ? '<div class="loading">Loading cache...</div>' : ''}
+            <div class="expression-table-wrapper">
+                <table class="expression-table">
+                    <thead><tr><th>Keys</th><th>Value</th><th>Expires at</th></tr></thead>
+                    <tbody>${rows || `<tr><td colspan="3">${emptyMessage}</td></tr>`}</tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    async function loadExpressionCache(instanceId) {
+        const state = getExpressionsState(instanceId);
+        const version = ++state.cacheVersion;
+        state.status = 'loading';
+        state.cacheError = '';
+        if (selectedInstance === instanceId && activeDetailsTab === 'expressions') renderInstanceDetails();
+        try {
+            const payload = await apiRequestJson(`/api/instances/${encodeURIComponent(instanceId)}/expressions/cache`);
+            if (state.cacheVersion !== version) return;
+            state.entries = payload.entries;
+            state.status = 'loaded';
+        } catch (error) {
+            if (state.cacheVersion !== version) return;
+            state.entries = [];
+            state.status = 'error';
+            state.cacheError = `Failed to load cache: ${error.message}`;
+        }
+        if (selectedInstance === instanceId && activeDetailsTab === 'expressions') renderInstanceDetails();
+    }
+
+    async function evaluateExpression(instanceId) {
+        const state = getExpressionsState(instanceId);
+        if (state.evaluating) return;
+        let context;
+        try {
+            context = JSON.parse(state.context);
+            if (!context || Array.isArray(context) || typeof context !== 'object') {
+                throw new Error('Context must be a JSON object');
+            }
+        } catch (error) {
+            state.evaluationError = `Invalid context: ${error.message}`;
+            state.result = null;
+            renderInstanceDetails();
+            return;
+        }
+        state.evaluating = true;
+        state.evaluationError = '';
+        state.result = null;
+        renderInstanceDetails();
+        try {
+            const payload = await apiRequestJson(`/api/instances/${encodeURIComponent(instanceId)}/expressions/evaluate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ expression: state.expression, context, returnType: state.returnType })
+            });
+            state.result = payload.result;
+            await loadExpressionCache(instanceId);
+        } catch (error) {
+            state.evaluationError = `Evaluation failed: ${error.message}`;
+        } finally {
+            state.evaluating = false;
+            if (selectedInstance === instanceId && activeDetailsTab === 'expressions') renderInstanceDetails();
         }
     }
 
@@ -2370,6 +2596,12 @@ function initApp() {
             if (activeDetailsTab === 'commands') {
                 loadCommands(item.dataset.id);
             }
+            if (activeDetailsTab === 'expressions') {
+                loadExpressionCache(item.dataset.id);
+            }
+            if (activeDetailsTab === 'cache-entries') {
+                loadCacheEntries(item.dataset.id);
+            }
         }
     });
 
@@ -2387,9 +2619,25 @@ function initApp() {
             if (activeDetailsTab === 'commands' && selectedInstance) {
                 loadCommands(selectedInstance);
             }
+            if (activeDetailsTab === 'expressions' && selectedInstance) {
+                loadExpressionCache(selectedInstance);
+            }
+            if (activeDetailsTab === 'cache-entries' && selectedInstance) {
+                loadCacheEntries(selectedInstance);
+            }
             return;
         }
 
+        const expressionAction = e.target.closest('[data-expression-action]');
+        if (expressionAction && selectedInstance) {
+            evaluateExpression(selectedInstance);
+            return;
+        }
+        const cacheEntryAction = e.target.closest('[data-cache-entry-action]');
+        if (cacheEntryAction && selectedInstance) {
+            putCacheEntry(selectedInstance);
+            return;
+        }
         const configAction = e.target.closest('[data-config-action]');
         const coordinatesAction = e.target.closest('[data-coordinates-action]');
         const commandAction = e.target.closest('[data-command-action]');
@@ -2510,6 +2758,16 @@ function initApp() {
     });
 
     instanceDetails.addEventListener('input', (e) => {
+        const cacheEntryField = e.target.closest('[data-cache-entry-field]');
+        if (cacheEntryField && selectedInstance) {
+            getCacheEntriesState(selectedInstance)[cacheEntryField.dataset.cacheEntryField] = cacheEntryField.value;
+            return;
+        }
+        const expressionField = e.target.closest('[data-expression-field]');
+        if (expressionField && selectedInstance) {
+            getExpressionsState(selectedInstance)[expressionField.dataset.expressionField] = expressionField.value;
+            return;
+        }
         const commandField = e.target.closest('[data-command-field]');
         if (commandField) {
             const inst = getSelectedInstance();

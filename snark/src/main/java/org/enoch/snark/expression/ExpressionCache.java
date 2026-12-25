@@ -1,5 +1,6 @@
 package org.enoch.snark.expression;
 
+import org.enoch.common.expression.ExpressionCacheEntry;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -74,6 +75,17 @@ public class ExpressionCache {
         Set<CacheEntry<?>> entries = new HashSet<>();
         entriesByKey.values().forEach(entries::addAll);
         return entries.size();
+    }
+
+    public synchronized List<ExpressionCacheEntry> snapshot() {
+        Set<CacheEntry<?>> uniqueEntries = new HashSet<>();
+        entriesByKey.values().forEach(uniqueEntries::addAll);
+        Instant now = Instant.now();
+        return uniqueEntries.stream()
+                .filter(entry -> now.isBefore(entry.expiresAt))
+                .map(entry -> new ExpressionCacheEntry(entry.keys, String.valueOf(entry.value), entry.expiresAt))
+                .sorted(java.util.Comparator.comparing(entry -> entry.keys().getFirst()))
+                .toList();
     }
 
     private CacheEntry<?> findValidEntry(String key) {

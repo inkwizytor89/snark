@@ -2,6 +2,18 @@
 
 This page is the reference for the SpEL functions registered by [`FunctionRegistry`](../../snark/src/main/java/org/enoch/snark/expression/FunctionRegistry.java) and the coordinate selectors handled by [`ExpressionService`](../../snark/src/main/java/org/enoch/snark/expression/ExpressionService.java). SpEL functions are called with `#`, for example `#all_planets()`.
 
+## Conductor Expressions tab
+
+Select an instance and open or click **Expressions** to fetch its current, unexpired in-memory expression cache. Each row shows the cache and invalidation keys, value, and expiry time. This cache is separate from the database-backed variables used by expression functions.
+
+Enter an expression, a JSON object of context variables, and a return type, then select **Evaluate**. Context entries are available as SpEL variables, such as `#key1`. The return type defaults to `String`; simple `java.lang` and `java.util` names or fully qualified Java class names are supported. The expression must actually return an instance of that type. The result is displayed using `toString()` (`null` is displayed as `null`), and the cache is refreshed after evaluation.
+
+Evaluation executes the worker's full SpEL environment and can have side effects. The expression endpoints accept only local requests, and the conductor endpoint additionally rejects cross-origin browser requests. Use the tab only from the conductor host via `localhost` or a loopback address.
+
+## Conductor CacheEntries tab
+
+The **CacheEntries** tab displays all database-backed cache variables, including their IDs and creation and update timestamps. Opening or clicking the tab fetches the selected instance's current entries. Enter a key and value and select **Put** to create or update an entry with that key; empty values are allowed. The worker confirms the save and the conductor then reloads the list. A successful write also clears the in-memory expression cache so that later evaluations use the updated variables. These endpoints use the same local-only access restrictions as the Expressions tab; cache entries may contain sensitive runtime values.
+
 ## How to read the parameter lists
 
 - **Required** means the parameter must be present. **Optional** means it may be omitted.

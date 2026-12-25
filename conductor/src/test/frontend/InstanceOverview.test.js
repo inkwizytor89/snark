@@ -12,6 +12,11 @@
     let stopRequests = 0;
     let restartCount = 0;
     let alertMessage = '';
+    let cacheRequests = 0;
+    let evaluationRequest;
+    let cacheEntryLoads = 0;
+    let cacheEntryPut;
+    let failCacheEntryPut = false;
     window.alert = (message) => { alertMessage = message; };
 
     window.fetch = async (url, options = {}) => {
@@ -25,6 +30,21 @@
         } else if (url === '/api/instances/worker/auto-start') {
             profile['auto-start'] = JSON.parse(options.body)['auto-start'];
             payload = { id: profile.id, 'auto-start': profile['auto-start'] };
+        } else if (url === '/api/instances/worker/expressions/cache') {
+            cacheRequests++;
+            payload = { instanceId: 'worker', entries: [{ keys: ['key', 'alias'], value: '<value>', expiresAt: '2030-01-01T00:00:00Z' }] };
+        } else if (url === '/api/instances/worker/expressions/evaluate') {
+            evaluationRequest = JSON.parse(options.body);
+            payload = { instanceId: 'worker', result: '<result>' };
+        } else if (url === '/api/instances/worker/expressions/cache-entries') {
+            if (options.method === 'PUT') {
+                cacheEntryPut = JSON.parse(options.body);
+                payload = { instanceId: 'worker', success: !failCacheEntryPut };
+            } else {
+                cacheEntryLoads++;
+                payload = { instanceId: 'worker', entries: [{ id: 1, key: '<key>',
+                    value: cacheEntryPut?.value ?? '<value>', created: '2026-01-01', updated: '2026-01-02' }] };
+            }
         } else if (url === '/api/instances/worker/stop') {
             stopRequests++;
             return new Promise((resolve) => { finishStop = resolve; });
@@ -102,6 +122,62 @@
                 'Manual action buttons and the menu must be aligned on opposite sides');
             assert(menuRule.style.marginLeft === 'auto', 'The menu must align to the right of the card');
             assert(!document.querySelector('.detail-header .status-badge'), 'Overview must not show a state badge');
+
+            document.querySelector('[data-detail-tab="expressions"]').click();
+            await wait();
+            assert(cacheRequests === 1, 'Opening Expressions must load the cache');
+            assert(document.querySelector('.expression-table tbody').textContent.includes('<value>'),
+                'Cache values must be displayed as text');
+            const expressionField = (name) => document.querySelector(`[data-expression-field="${name}"]`);
+            assert(JSON.parse(expressionField('context').value).key1 === 'value1', 'Context must have default entries');
+            assert(expressionField('returnType').value === 'String', 'Return type must default to String');
+            expressionField('expression').value = '#key1';
+            expressionField('expression').dispatchEvent(new Event('input', { bubbles: true }));
+            document.querySelector('[data-expression-action="evaluate"]').click();
+            await wait();
+            assert(evaluationRequest.expression === '#key1' && evaluationRequest.context.key2 === 'value2'
+                    && evaluationRequest.returnType === 'String', 'Evaluation must send all form fields');
+            assert(document.querySelector('.expression-result').textContent.includes('<result>'),
+                'The evaluation result must be displayed as text');
+            assert(cacheRequests === 2, 'Evaluation must refresh the cache');
+            document.querySelector('[data-detail-tab="expressions"]').click();
+            await wait();
+            assert(cacheRequests === 3 && expressionField('expression').value === '#key1',
+                'Clicking the active tab must reload the cache and preserve the form');
+            expressionField('context').value = '[]';
+            expressionField('context').dispatchEvent(new Event('input', { bubbles: true }));
+            document.querySelector('[data-expression-action="evaluate"]').click();
+            assert(document.querySelector('.config-feedback.is-error').textContent.includes('JSON object'),
+                'Invalid context must be reported');
+            document.querySelector('[data-detail-tab="cache-entries"]').click();
+            await wait();
+            assert(cacheEntryLoads === 1, 'Opening CacheEntries must load the entries');
+            assert(document.querySelector('[data-cache-entries-table] tbody').textContent.includes('<key>'),
+                'Cache entry keys must be displayed as text');
+            const cacheEntryField = (name) => document.querySelector(`[data-cache-entry-field="${name}"]`);
+            cacheEntryField('key').value = 'new key';
+            cacheEntryField('key').dispatchEvent(new Event('input', { bubbles: true }));
+            cacheEntryField('value').value = '<updated>';
+            cacheEntryField('value').dispatchEvent(new Event('input', { bubbles: true }));
+            document.querySelector('[data-cache-entry-action="put"]').click();
+            await wait();
+            assert(cacheEntryPut.key === 'new key' && cacheEntryPut.value === '<updated>',
+                'Put must send the key and value');
+            assert(cacheEntryLoads === 2, 'A successful put must reload cache entries');
+            assert(document.querySelector('[data-cache-entries-table] tbody').textContent.includes('<updated>'),
+                'The table must show the reloaded value');
+            assert(document.querySelector('.config-feedback.is-success').textContent.includes('saved'),
+                'A successful save must be reported');
+            document.querySelector('[data-detail-tab="cache-entries"]').click();
+            await wait();
+            assert(cacheEntryLoads === 3 && cacheEntryField('key').value === 'new key',
+                'Clicking the active tab must reload entries and preserve the form');
+            failCacheEntryPut = true;
+            document.querySelector('[data-cache-entry-action="put"]').click();
+            await wait();
+            assert(cacheEntryLoads === 3 && document.querySelector('.config-feedback.is-error').textContent.includes('confirm'),
+                'An unsuccessful put must be reported without reloading');
+            document.querySelector('[data-detail-tab="overview"]').click();
 
             button('on').click();
             await wait();

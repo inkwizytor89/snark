@@ -361,6 +361,7 @@ main {
 
 .detail-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     border-bottom: 1px solid #404060;
     padding-bottom: 10px;
@@ -386,6 +387,55 @@ main {
     display: flex;
     flex-direction: column;
     gap: 14px;
+}
+
+.expression-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.expression-form label {
+    display: flex;
+    flex: 1 1 180px;
+    flex-direction: column;
+    gap: 5px;
+    color: #a0a0a0;
+    font-size: 12px;
+}
+
+.expression-form input {
+    min-width: 0;
+    padding: 8px;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    border: 1px solid #404060;
+    border-radius: 6px;
+}
+
+.expression-result {
+    color: #e0e0e0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.expression-table-wrapper {
+    overflow-x: auto;
+}
+
+.expression-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: #e0e0e0;
+    font-size: 12px;
+}
+
+.expression-table th, .expression-table td {
+    padding: 8px;
+    text-align: left;
+    border-bottom: 1px solid #404060;
+    overflow-wrap: anywhere;
 }
 
 .coordinates-summary {
