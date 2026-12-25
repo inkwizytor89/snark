@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Instance overview tests</title>
+</head>
+<body>
+    <iframe title="Instance overview test"></iframe>
+    <script>
+        (async () => {
+            try {
+                const staticRoot = new URL('../../main/resources/static/', location.href);
+                const response = await fetch(new URL('index.html', staticRoot));
+                if (!response.ok) throw new Error(`Failed to load index: ${response.status}`);
+                const html = await response.text();
+                const testScript = new URL('InstanceOverview.test.js', location.href);
+                document.querySelector('iframe').srcdoc = html
+                    .replaceAll('src="/js/', `src="${staticRoot}js/`)
+                    .replaceAll('href="/css/', `href="${staticRoot}css/`)
+                    .replace(`<script src="${staticRoot}js/app.js">`,
+                        `<script src="${testScript}"><\/script><script src="${staticRoot}js/app.js">`);
+            } catch (error) {
+                document.body.dataset.testResult = 'fail';
+                document.body.textContent = error.stack;
+            }
+        })();
+    </script>
+</body>
+</html>

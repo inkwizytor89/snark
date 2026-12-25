@@ -4,12 +4,12 @@ Conductor is an application for managing multiple instances from different accou
 
 ## Features
 
-- 🚀 **Instance Management** - create, start, stop, delete, and toggle auto-start for instances
+- 🚀 **Instance Management** - create, start, stop, delete, and schedule instances
 - 🔐 **Multi-Account Support** - handle profiles from different sources
 - 📊 **Monitoring** - track instance status and logs
 - ⚙️ **Configuration** - flexible configuration of instance directories
 - 🧩 **Templates** - create instances from placeholder-based start properties
-- ⚡ **Auto-Start** - automatically start instances marked with auto-start on application startup
+- ⚡ **Auto-Start** - automatically start and stop instances according to their schedules
 
 ## Requirements
 
@@ -77,17 +77,19 @@ java -jar conductor.jar --start-properties-dir=/data/start-properties
 
 ## Auto-Start Feature
 
-Instances can be configured to automatically start when the application starts. To enable auto-start for an instance, set the `autoStart` field to `true` in the instance's `config.json` file:
+Each instance has an `auto-start` field in `config.json`, editable using the Auto-start widget in its Overview tab:
 
 ```json
 {
   "id": "my-instance",
-  "autoStart": true,
+  "auto-start": "on",
   "properties": "server.properties"
 }
 ```
 
-When the application starts, it will automatically launch all instances with `autoStart` set to `true`. This happens after all Spring beans are initialized.
+The default is `off`, which disables automatic control without stopping an already running instance; manual start and stop remain available. `on` keeps the instance running automatically, while a schedule such as `09:00-17:00` starts and stops it according to the plan. The widget preserves the plan when switching to ON or OFF. Schedules are applied at startup, after a widget update, and checked every minute thereafter. A manual stop while a schedule is enabled can be followed by an automatic restart. When profiles are loaded, legacy `autoStart` and `autoMode` fields are removed, and the old `time` field is migrated to `auto-start` (preserving its value).
+
+The instance list shows the instance name and enabled schedule value by default, without a visible state label. Hovering over a card (or focusing its controls) replaces them with the action buttons and menu. The card's background indicates its current state: green for running, blue for starting, black for stopping, orange for logged out, purple for disconnected, and the list background for stopped. The state is also provided as an accessible label. A restart transitions through stopping and starting before the worker reports running. Manual start, stop, and restart buttons appear on hover only when automatic control is off; the instance menu remains available on hover.
 
 ## Start Properties Templates
 
@@ -167,7 +169,7 @@ templates/
 
 The application is configured through command-line parameters. You can change the instance directory by passing the `--instances-dir` parameter when running the application.
 
-Instances are configured through their `config.json` files, where you can set properties like `autoStart` and the relative `properties` path.
+Instances are configured through their `config.json` files, where you can set properties like `auto-start` and the relative `properties` path.
 
 ## License
 

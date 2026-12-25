@@ -2,6 +2,7 @@ package org.enoch.conductor.instance;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.enoch.conductor.settings.ConductorSettings;
 import org.springframework.stereotype.Service;
 
@@ -42,8 +43,18 @@ public class ProfileRepository {
                             File file = path.resolve("config.json").toFile();
 
                             if (file.exists()) {
-                                InstanceProfile profile = mapper.readValue(file, InstanceProfile.class);
-                                boolean changed = normalizeProfileDefaults(profile);
+                                ObjectNode config = (ObjectNode) mapper.readTree(file);
+                                boolean changed = config.remove("autoStart") != null;
+                                changed |= config.remove("autoMode") != null;
+                                if (!config.has("auto-start") && config.has("time")) {
+                                    config.set("auto-start", config.remove("time"));
+                                    changed = true;
+                                } else {
+                                    changed |= config.remove("time") != null;
+                                }
+                                boolean missingAutoStart = !config.has("auto-start");
+                                InstanceProfile profile = mapper.treeToValue(config, InstanceProfile.class);
+                                changed |= missingAutoStart | normalizeProfileDefaults(profile);
                                 Path normalizedPath = path.toAbsolutePath().normalize();
                                 if (normalizeProperties(profile, normalizedPath)) {
                                     changed = true;
@@ -85,8 +96,8 @@ public class ProfileRepository {
 
     private boolean normalizeProfileDefaults(InstanceProfile profile) {
         boolean changed = false;
-        if (profile.getTime() == null || profile.getTime().isBlank()) {
-            profile.setTime("on");
+        if (profile.getAutoStart() == null || profile.getAutoStart().isBlank()) {
+            profile.setAutoStart("off");
             changed = true;
         }
         return changed;

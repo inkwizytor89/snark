@@ -69,7 +69,7 @@ When stopping a registered worker, the conductor sends a correlated `request:sto
 
 ## Restart-required event
 
-When snark encounters a fatal runtime condition that requires a fresh process, it sends an unsolicited `event:restart-required` message on its registered WebSocket session. The message has a unique `id`, `from` set to the instance ID, `to: "conductor"`, `status: 200`, and a payload containing a non-empty `reason`. The conductor accepts it only from the active session registered for that instance, marks the instance `restarting`, then stops the tracked worker process, forcibly terminating it if needed, and relaunches the same profile after a one-second delay. This event is not a request and receives no response. A worker waiting through the configured lobby pause must not send this event; its process and registered WebSocket remain healthy.
+When snark encounters a fatal runtime condition that requires a fresh process, it sends an unsolicited `event:restart-required` message on its registered WebSocket session. The message has a unique `id`, `from` set to the instance ID, `to: "conductor"`, `status: 200`, and a payload containing a non-empty `reason`. The conductor accepts it only from the active session registered for that instance, marks it `stopping`, then stops the tracked worker process, forcibly terminating it if needed. It marks the instance `starting` and relaunches the same profile after a one-second delay; the instance becomes `running` after the new worker connects and sends status. This event is not a request and receives no response. A worker waiting through the configured lobby pause must not send this event; its process and registered WebSocket remain healthy.
 
 ## Logged-out / lobby waiting event
 

@@ -12,6 +12,12 @@ function initApp() {
     let pendingInstanceCreation = null;
     let pendingDiscordChannelInstanceId = null;
     let activeDetailsTab = 'overview';
+    const schedulerStates = new Map();
+    const schedulerErrors = new Map();
+    const schedulerVersions = new Map();
+    const stoppingRequests = new Set();
+    const restartRequests = new Map();
+    const stopVersions = new Map();
     const coordinatesState = new Map();
     const commandsState = new Map();
 
@@ -138,7 +144,33 @@ function initApp() {
     }
 
     function getSelectedInstance() {
-        return instances.find((inst) => inst.id === selectedInstance) || null;
+        const inst = instances.find((candidate) => candidate.id === selectedInstance);
+        return inst ? displayInstance(inst) : null;
+    }
+
+    function displayInstance(inst) {
+        const restart = restartRequests.get(inst.id);
+        return stoppingRequests.has(inst.id) || (restart && !restart.starting)
+            ? { ...inst, state: 'stopping' }
+            : inst;
+    }
+
+    function observeRestartState(id, state) {
+        const restart = restartRequests.get(id);
+        if (restart && state === 'starting') {
+            restart.starting = true;
+        }
+    }
+
+    function preserveLifecycle(current, update) {
+        return {
+            ...update,
+            running: current.running,
+            state: current.state,
+            pid: current.pid,
+            statusMessage: current.statusMessage,
+            serverStatus: current.serverStatus
+        };
     }
 
     function formatNavigatorStatusText(navigatorStatus) {
@@ -163,14 +195,14 @@ function initApp() {
         if (inst.state === 'starting') {
             return 'Instance is starting and waiting for its first status update.';
         }
+        if (inst.state === 'stopping') {
+            return 'Instance is stopping and waiting for its process to exit.';
+        }
         if (inst.state === 'logged_out') {
             return inst.statusMessage || 'Waiting for the next retry.';
         }
         if (inst.state === 'disconnected') {
             return 'Worker disconnected; conductor is waiting for recovery.';
-        }
-        if (inst.state === 'restarting') {
-            return 'Worker requested a restart; conductor is stopping and relaunching the instance.';
         }
         if (inst.state === 'stopped') {
             return 'Instance is stopped. Start it to receive status updates.';
@@ -195,12 +227,12 @@ function initApp() {
         switch (inst.state) {
             case 'starting':
                 return 'Starting';
+            case 'stopping':
+                return 'Stopping';
             case 'logged_out':
                 return 'Logged out';
             case 'disconnected':
                 return 'Disconnected';
-            case 'restarting':
-                return 'Restarting';
             case 'running':
                 return 'Running';
             default:
@@ -212,12 +244,12 @@ function initApp() {
         switch (inst.state) {
             case 'starting':
                 return 'status-starting';
+            case 'stopping':
+                return 'status-stopping';
             case 'logged_out':
-                return 'status-disconnected';
+                return 'status-logged-out';
             case 'disconnected':
                 return 'status-disconnected';
-            case 'restarting':
-                return 'status-restarting';
             case 'running':
                 return 'status-running';
             default:
@@ -234,13 +266,27 @@ function initApp() {
 
     async function loadInstances() {
         try {
+            const versions = new Map(schedulerVersions);
+            const lifecycleVersions = new Map(stopVersions);
             const response = await fetch('/api/instances');
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
 
             const previousSelection = selectedInstance;
-            instances = sortInstances(await response.json());
+            const loaded = await response.json();
+            instances = sortInstances(loaded.map((item) => {
+                const state = schedulerStates.get(item.id);
+                const previous = instances.find((candidate) => candidate.id === item.id);
+                const changed = schedulerVersions.get(item.id) !== versions.get(item.id);
+                let profile = { ...item, autoStart: item['auto-start'] };
+                if (previous && lifecycleVersions.get(item.id) !== stopVersions.get(item.id)) {
+                    profile = preserveLifecycle(previous, profile);
+                }
+                return previous && ((state && state.saving) || changed)
+                    ? { ...profile, autoStart: previous.autoStart }
+                    : profile;
+            }));
 
             if (!selectedInstance || !instances.some((inst) => inst.id === selectedInstance)) {
                 const preferredInstance = instances.find((inst) => inst.running) || instances[0] || null;
@@ -268,6 +314,8 @@ function initApp() {
 
         const updates = await Promise.all(instances.map(async (inst) => {
             try {
+                const version = schedulerVersions.get(inst.id);
+                const stopVersion = stopVersions.get(inst.id);
                 const response = await fetch(`/api/instances/${encodeURIComponent(inst.id)}/status`);
 
                 if (!response.ok) {
@@ -283,7 +331,9 @@ function initApp() {
                     statusMessage: status.statusMessage,
                     serverStatus: status.serverStatus,
                     properties: status.properties,
-                    autoStart: status.autoStart
+                    autoStart: status['auto-start'],
+                    schedulerVersion: version,
+                    stopVersion
                 };
             } catch (error) {
                 return {
@@ -294,10 +344,20 @@ function initApp() {
         }));
 
         const updatesById = new Map(updates.map((update) => [update.id, update]));
-        instances = sortInstances(instances.map((inst) => ({
-            ...inst,
-            ...(updatesById.get(inst.id) || {})
-        })));
+        instances = sortInstances(instances.map((inst) => {
+            const update = updatesById.get(inst.id);
+            if (!update) return inst;
+            const { schedulerVersion, stopVersion, ...status } = update;
+            const state = schedulerStates.get(inst.id);
+            if ((state && state.saving) || schedulerVersions.get(inst.id) !== schedulerVersion) {
+                delete status.autoStart;
+            }
+            if (stopVersions.get(inst.id) !== stopVersion) {
+                return { ...inst, ...preserveLifecycle(inst, status) };
+            }
+            observeRestartState(inst.id, status.state);
+            return { ...inst, ...status };
+        }));
         renderInstances();
         renderInstanceDetails();
     }
@@ -346,58 +406,48 @@ function initApp() {
             activeMenuInstanceId = null;
         }
 
-        instancesList.innerHTML = instances.map((inst) => `
-            <div class="instance-item ${selectedInstance === inst.id ? 'selected' : ''} ${activeMenuInstanceId === inst.id ? 'menu-open' : ''}" data-id="${escapeHtml(inst.id)}">
+        instancesList.innerHTML = instances.map(displayInstance).map((inst) => `
+            <div class="instance-item ${getInstanceStateClass(inst)} ${selectedInstance === inst.id ? 'selected' : ''} ${activeMenuInstanceId === inst.id ? 'menu-open' : ''}" data-id="${escapeHtml(inst.id)}" role="group" aria-label="${escapeHtml(inst.id)}: ${getInstanceStateLabel(inst)}">
                 <div class="instance-top">
-                    <div class="instance-header">
-                        <div class="instance-title-row">
+                    <div class="instance-summary">
                             <div class="instance-name">${escapeHtml(inst.id)}</div>
-                            ${inst.autoMode ? '<span class="status-badge auto-badge">auto</span>' : ''}
-                            <span class="status-badge ${getInstanceStateClass(inst)}">
-                                ${getInstanceStateLabel(inst)}
-                            </span>
-                        </div>
+                            ${inst.autoStart && !inst.autoStart.startsWith('off') ? `<span class="status-badge auto-badge">${escapeHtml(inst.autoStart)}</span>` : ''}
                     </div>
-                    <div class="instance-menu-wrapper">
-                        <button
-                            type="button"
-                            class="instance-menu-btn"
-                            data-menu-button="true"
-                            data-id="${escapeHtml(inst.id)}"
-                            aria-haspopup="true"
-                            aria-expanded="${activeMenuInstanceId === inst.id ? 'true' : 'false'}"
-                            title="Instance actions"
-                        >⋮</button>
-                        <div class="instance-menu ${activeMenuInstanceId === inst.id ? 'open' : ''}" data-menu-for="${escapeHtml(inst.id)}">
-                            <button type="button" class="instance-menu-action" data-action="toggle-autostart" data-id="${escapeHtml(inst.id)}">
-                                ${inst.autoStart ? 'Disable auto-start' : 'Enable auto-start'}
-                            </button>
-                            ${inst.discordChannelId ? `
-                                <button type="button" class="instance-menu-action" data-action="clear-discord-channel" data-id="${escapeHtml(inst.id)}">
-                                    Clear Discord channel
-                                </button>
-                            ` : `
-                                <button type="button" class="instance-menu-action" data-action="set-discord-channel" data-id="${escapeHtml(inst.id)}">
-                                    Set Discord channel
-                                </button>
-                            `}
-                            <button type="button" class="instance-menu-action danger" data-action="delete" data-id="${escapeHtml(inst.id)}">
-                                Delete instance
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                <div class="instance-status-line">
-                    <span class="instance-status-message">${escapeHtml(getInstanceStatusText(inst))}</span>
-                </div>
-                <div class="instance-actions">
+                    <div class="instance-hover-controls ${!inst.autoStart || inst.autoStart.startsWith('off') ? 'has-manual-actions' : ''}">
+                        ${inst.state !== 'stopping' && !(inst.state === 'starting' && !inst.running) && !restartRequests.has(inst.id) && (!inst.autoStart || inst.autoStart.startsWith('off')) ? `<div class="instance-actions">
                     ${inst.running
                         ? `<button type="button" class="btn-action btn-stop" aria-label="Stop instance" title="Stop" onclick="stopInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1" /></svg></button>
                            <button type="button" class="btn-action btn-restart" aria-label="Restart instance" title="Restart" onclick="restartInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7" /></svg></button>`
                         : `<button type="button" class="btn-action btn-start-play" aria-label="Start instance without properties" title="Start without properties" onclick="startInstanceWithoutProperties('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></button>
-                           <button type="button" class="btn-action btn-start-properties" aria-label="Start instance with properties" title="Start with properties" onclick="startInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8" /></svg></button>
-                           <button type="button" class="btn-action btn-start-auto" aria-label="Start instance automatically" title="Start automatically by time" onclick="startInstanceAutomatically('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>`
+                           <button type="button" class="btn-action btn-start-properties" aria-label="Start instance with properties" title="Start with properties" onclick="startInstance('${escapeHtml(inst.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8" /></svg></button>`
                     }
+                        </div>` : ''}
+                        <div class="instance-menu-wrapper">
+                            <button
+                                type="button"
+                                class="instance-menu-btn"
+                                data-menu-button="true"
+                                data-id="${escapeHtml(inst.id)}"
+                                aria-haspopup="true"
+                                aria-expanded="${activeMenuInstanceId === inst.id ? 'true' : 'false'}"
+                                title="Instance actions"
+                            >⋮</button>
+                            <div class="instance-menu ${activeMenuInstanceId === inst.id ? 'open' : ''}" data-menu-for="${escapeHtml(inst.id)}">
+                                ${inst.discordChannelId ? `
+                                    <button type="button" class="instance-menu-action" data-action="clear-discord-channel" data-id="${escapeHtml(inst.id)}">
+                                        Clear Discord channel
+                                    </button>
+                                ` : `
+                                    <button type="button" class="instance-menu-action" data-action="set-discord-channel" data-id="${escapeHtml(inst.id)}">
+                                        Set Discord channel
+                                    </button>
+                                `}
+                                <button type="button" class="instance-menu-action danger" data-action="delete" data-id="${escapeHtml(inst.id)}">
+                                    Delete instance
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         `).join('');
@@ -405,7 +455,12 @@ function initApp() {
 
     function renderInstanceDetails() {
         const inst = getSelectedInstance();
+        const schedulerState = inst && schedulerStates.get(inst.id);
 
+        if (inst && activeDetailsTab === 'overview' && schedulerState
+                && schedulerState.widget.dialog.open) {
+            return;
+        }
         if (!inst) {
             instanceDetails.innerHTML = '<div class="loading">Select an instance to see details</div>';
             return;
@@ -415,7 +470,6 @@ function initApp() {
             <div class="detail-card">
                 <div class="detail-header">
                     <div class="detail-title">${escapeHtml(inst.id)}</div>
-                    <span class="status-badge ${getInstanceStateClass(inst)}">${getInstanceStateLabel(inst)}</span>
                 </div>
                 <div class="detail-tabs">
                     <button type="button" class="detail-tab ${activeDetailsTab === 'overview' ? 'is-active' : ''}" data-detail-tab="overview">Overview</button>
@@ -434,6 +488,51 @@ function initApp() {
                 </div>
             </div>
         `;
+        if (activeDetailsTab === 'overview') {
+            renderTimeScheduler(inst);
+        }
+    }
+
+    function renderTimeScheduler(inst) {
+        const autoStart = inst.autoStart || 'off';
+        let schedulerState = schedulerStates.get(inst.id);
+        if (!schedulerState || (!schedulerState.saving && schedulerState.savedValue !== autoStart)) {
+            const widget = new window.TimeSchedulerWidget(autoStart);
+            const state = { id: inst.id, widget, savedValue: autoStart, saving: false };
+            schedulerState = state;
+            schedulerStates.set(inst.id, state);
+            widget.element.addEventListener('change', async () => {
+                state.saving = true;
+                schedulerErrors.delete(state.id);
+                widget.buttons.forEach((button) => { button.disabled = true; });
+                try {
+                    const result = await apiRequestJson(`/api/instances/${encodeURIComponent(state.id)}/auto-start`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 'auto-start': widget.getValue() })
+                    });
+                    state.savedValue = result['auto-start'];
+                    schedulerVersions.set(state.id, (schedulerVersions.get(state.id) || 0) + 1);
+                    instances = instances.map((item) => item.id === state.id
+                        ? { ...item, autoStart: result['auto-start'] }
+                        : item);
+                } catch (error) {
+                    schedulerErrors.set(state.id, `Failed to save schedule: ${error.message}`);
+                    if (schedulerStates.get(state.id) === state) schedulerStates.delete(state.id);
+                } finally {
+                    state.saving = false;
+                    widget.buttons.forEach((button) => { button.disabled = false; });
+                    renderInstances();
+                    if (selectedInstance === state.id && activeDetailsTab === 'overview') {
+                        renderInstanceDetails();
+                    }
+                }
+            });
+        }
+        instanceDetails.querySelector('[data-time-scheduler]').appendChild(schedulerState.widget.element);
+        const feedback = instanceDetails.querySelector('[data-scheduler-error]');
+        feedback.textContent = schedulerErrors.get(inst.id) || '';
+        feedback.hidden = !feedback.textContent;
     }
 
     function renderCoordinatesTab(inst) {
@@ -725,7 +824,8 @@ function initApp() {
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">Auto-start</span>
-                    <span class="detail-value">${inst.autoStart ? 'Enabled' : 'Disabled'}</span>
+                    <div class="detail-value" data-time-scheduler></div>
+                    <span class="config-feedback is-error" data-scheduler-error hidden></span>
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">Database</span>
@@ -1773,23 +1873,6 @@ function initApp() {
         renderInstances();
     }
 
-    async function toggleAutoStart(id) {
-        try {
-            const response = await fetch(`/api/instances/${encodeURIComponent(id)}/autostart/toggle`, { method: 'POST' });
-
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            term.write(`✓ ${data.message}\r\n`);
-            activeMenuInstanceId = null;
-            await loadInstances();
-        } catch (error) {
-            term.write(`✗ Error: ${error.message}\r\n`);
-        }
-    }
-
     function openDiscordChannelModal(id) {
         const instance = instances.find((candidate) => candidate.id === id);
         if (!instance || instance.discordChannelId) {
@@ -1896,24 +1979,33 @@ function initApp() {
 
     async function loadInstanceStatus(id) {
         try {
+            const version = schedulerVersions.get(id);
+            const stopVersion = stopVersions.get(id);
             const response = await fetch(`/api/instances/${encodeURIComponent(id)}/status`);
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
 
             const status = await response.json();
-            instances = sortInstances(instances.map((inst) => inst.id === id ? {
-                ...inst,
-                running: status.running,
-                state: status.state,
-                pid: status.pid,
-                statusMessage: status.statusMessage,
-                serverStatus: status.serverStatus,
-                autoStart: status.autoStart,
-                autoMode: status.autoMode,
-                time: status.time,
-                properties: status.properties
-            } : inst));
+            instances = sortInstances(instances.map((inst) => {
+                if (inst.id !== id) return inst;
+                let update = {
+                    running: status.running,
+                    state: status.state,
+                    pid: status.pid,
+                    statusMessage: status.statusMessage,
+                    serverStatus: status.serverStatus,
+                    autoStart: (schedulerStates.get(id) && schedulerStates.get(id).saving)
+                        || schedulerVersions.get(id) !== version ? inst.autoStart : status['auto-start'],
+                    properties: status.properties
+                };
+                if (stopVersions.get(id) !== stopVersion) {
+                    update = preserveLifecycle(inst, update);
+                } else {
+                    observeRestartState(id, status.state);
+                }
+                return { ...inst, ...update };
+            }));
             renderInstances();
             renderInstanceDetails();
         } catch (error) {
@@ -1924,20 +2016,6 @@ function initApp() {
     window.startInstanceWithoutProperties = async function(id) {
         try {
             const response = await fetch(`/api/instances/${encodeURIComponent(id)}/start-without-properties`, { method: 'POST' });
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.message || `HTTP ${response.status}`);
-            }
-            term.write(`✓ ${data.message}\r\n`);
-            await loadInstances();
-        } catch (error) {
-            term.write(`✗ Error: ${error.message}\r\n`);
-        }
-    };
-
-    window.startInstanceAutomatically = async function(id) {
-        try {
-            const response = await fetch(`/api/instances/${encodeURIComponent(id)}/start-auto`, { method: 'POST' });
             const data = await response.json();
             if (!response.ok) {
                 throw new Error(data.message || `HTTP ${response.status}`);
@@ -1964,24 +2042,76 @@ function initApp() {
     };
 
     window.stopInstance = async function(id) {
+        if (stoppingRequests.has(id)) return;
+        stoppingRequests.add(id);
+        stopVersions.set(id, (stopVersions.get(id) || 0) + 1);
+        renderInstances();
+        renderInstanceDetails();
         try {
             const response = await fetch(`/api/instances/${encodeURIComponent(id)}/stop`, { method: 'POST' });
             const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || `HTTP ${response.status}`);
+            }
+            instances = instances.map((inst) => inst.id === id
+                ? { ...inst, state: 'stopped', running: false, pid: null, statusMessage: null, serverStatus: null }
+                : inst);
             term.write(`✓ ${data.message}\r\n`);
-            await loadInstances();
         } catch (error) {
             term.write(`✗ Error: ${error.message}\r\n`);
+            window.alert(`Failed to stop instance: ${error.message}`);
+        } finally {
+            stopVersions.set(id, (stopVersions.get(id) || 0) + 1);
+            await loadInstances();
+            stoppingRequests.delete(id);
+            renderInstances();
+            renderInstanceDetails();
         }
     };
 
     window.restartInstance = async function(id) {
+        if (restartRequests.has(id) || stoppingRequests.has(id)) return;
+        const restart = { starting: false };
+        restartRequests.set(id, restart);
+        stopVersions.set(id, (stopVersions.get(id) || 0) + 1);
+        renderInstances();
+        renderInstanceDetails();
+        let timer;
+        const poll = async () => {
+            await loadInstanceStatus(id);
+            if (restartRequests.get(id) === restart) {
+                timer = setTimeout(poll, 500);
+            }
+        };
+        timer = setTimeout(poll, 250);
         try {
             const response = await fetch(`/api/instances/${encodeURIComponent(id)}/restart`, { method: 'POST' });
             const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || `HTTP ${response.status}`);
+            }
             term.write(`✓ ${data.message}\r\n`);
-            await loadInstances();
         } catch (error) {
             term.write(`✗ Error: ${error.message}\r\n`);
+            window.alert(`Failed to restart instance: ${error.message}`);
+        } finally {
+            clearTimeout(timer);
+            stopVersions.set(id, (stopVersions.get(id) || 0) + 1);
+            restartRequests.delete(id);
+            await loadInstances();
+            renderInstances();
+            renderInstanceDetails();
+            const version = stopVersions.get(id);
+            const followStartup = async () => {
+                if (stopVersions.get(id) !== version) return;
+                const instance = instances.find((item) => item.id === id);
+                if (!instance || instance.state !== 'starting') return;
+                await loadInstanceStatus(id);
+                if (stopVersions.get(id) === version) {
+                    setTimeout(followStartup, 1000);
+                }
+            };
+            setTimeout(followStartup, 1000);
         }
     };
 
@@ -2217,9 +2347,7 @@ function initApp() {
         if (menuAction) {
             e.stopPropagation();
             const { action, id } = menuAction.dataset;
-            if (action === 'toggle-autostart') {
-                toggleAutoStart(id);
-            } else if (action === 'set-discord-channel') {
+            if (action === 'set-discord-channel') {
                 openDiscordChannelModal(id);
             } else if (action === 'clear-discord-channel') {
                 clearDiscordChannel(id);

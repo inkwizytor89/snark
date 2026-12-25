@@ -70,7 +70,6 @@ public class TerminalCli {
 
         InstanceProfile profile = new InstanceProfile();
         profile.setId(login + "#" + server);
-        profile.setAutoStart(true);
 
         repository.save(profile);
         return "Created instance: " + profile.getId();
@@ -141,7 +140,7 @@ public class TerminalCli {
 
             String id = profile.getId();
             String running = isRunning ? "yes" : "no";
-            String autoStart = profile.isAutoStart() ? "yes" : "no";
+            String autoStart = profile.getAutoStart();
             String pidStr = pid == -1 ? "-" : String.valueOf(pid);
 
             output.append(String.format("%-24s\t%-15s\t%-15s\t\t%s%n", id, running, autoStart, pidStr));
@@ -229,7 +228,6 @@ public class TerminalCli {
         InstanceProfile profile = new InstanceProfile();
 
         profile.setId(login+ "#" + server);
-        profile.setAutoStart(true);
 
         repository.save(profile);
 
@@ -296,7 +294,7 @@ public class TerminalCli {
 
             String id = profile.getId();
             String running = isRunning ? "yes" : "no";
-            String autoStart = profile.isAutoStart() ? "yes" : "no";
+            String autoStart = profile.getAutoStart();
             String pidStr = pid == -1 ? "-" : String.valueOf(pid);
 
             System.out.printf("%-24s\t%-15s\t%-15s\t\t%s%n", id, running, autoStart, pidStr);
@@ -365,4 +363,3 @@ public class TerminalCli {
                 """);
     }
 }
-

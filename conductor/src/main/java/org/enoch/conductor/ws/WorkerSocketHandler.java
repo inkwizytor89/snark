@@ -46,6 +46,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
     private final Map<String, Long> lastRegisteredAt = new ConcurrentHashMap<>();
     private final Map<String, ServerStatus> lastStatuses = new ConcurrentHashMap<>();
     private final Map<String, Long> lastStatusUpdatedAt = new ConcurrentHashMap<>();
+    private final Map<String, String> lastWorkerStates = new ConcurrentHashMap<>();
     private final Map<String, Long> lastStatusRevisions = new ConcurrentHashMap<>();
     private final Map<String, PendingStatusRequest> pendingStatusRequests = new ConcurrentHashMap<>();
     private final Map<String, PendingStatusDetailsRequest> pendingStatusDetailsRequests = new ConcurrentHashMap<>();
@@ -196,6 +197,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
                 "",
                 null));
         lastStatusUpdatedAt.put(instanceId, System.currentTimeMillis());
+        lastWorkerStates.put(instanceId, "logged_out");
         publishState(instanceId, "logged_out");
     }
 
@@ -216,6 +218,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
         String message = payload.path("message").asText("");
         if ("starting".equals(state) || "running".equals(state)) {
             System.err.println("[WS][WORKER][STATE] instanceId=" + instanceId + " state=" + state + " message=" + message);
+            lastWorkerStates.put(instanceId, state);
             lastStatusUpdatedAt.put(instanceId, System.currentTimeMillis());
             publishState(instanceId, state);
         }
@@ -232,6 +235,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
             workers.remove(instanceId, session);
             lastStatuses.remove(instanceId);
             lastStatusUpdatedAt.remove(instanceId);
+            lastWorkerStates.remove(instanceId);
             lastStatusRevisions.remove(instanceId);
             pendingStatusRequests.entrySet().removeIf(entry -> instanceId.equals(entry.getValue().instanceId()));
             pendingStatusDetailsRequests.entrySet().removeIf(entry -> {
@@ -276,6 +280,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
         lastRegisteredAt.put(instanceId, System.currentTimeMillis());
         lastStatuses.remove(instanceId);
         lastStatusUpdatedAt.remove(instanceId);
+        lastWorkerStates.remove(instanceId);
         lastStatusRevisions.remove(instanceId);
         pendingStatusRequests.entrySet().removeIf(entry -> instanceId.equals(entry.getValue().instanceId()));
         pendingStatusDetailsRequests.entrySet().removeIf(entry -> {
@@ -434,6 +439,10 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
         return lastStatusUpdatedAt.getOrDefault(workerId, 0L);
     }
 
+    public String getLastWorkerState(String workerId) {
+        return lastWorkerStates.get(workerId);
+    }
+
     public boolean isRegistered(String workerId) {
         WebSocketSession session = workers.get(workerId);
         return session != null && session.isOpen();
@@ -547,6 +556,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
                     "",
                     null
             ));
+            updateWorkerState(instanceId, payload);
             updateStatusTimestamp(instanceId);
             return;
         }
@@ -572,6 +582,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
                     + " requestId=" + requestId + ": " + e.getMessage());
             return;
         }
+        updateWorkerState(instanceId, payload);
         updateStatusTimestamp(instanceId);
     }
 
@@ -600,6 +611,7 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
                 return;
             }
             lastStatuses.put(instanceId, status);
+            updateWorkerState(instanceId, payload);
             updateStatusTimestamp(instanceId);
             publishState(instanceId, payload.path("state").asText());
         } catch (Exception e) {
@@ -621,6 +633,13 @@ public class WorkerSocketHandler extends TextWebSocketHandler {
 
     private boolean isNotifiableState(String state) {
         return "starting".equals(state) || "running".equals(state) || "logged_out".equals(state);
+    }
+
+    private void updateWorkerState(String instanceId, JsonNode payload) {
+        String state = payload.path("state").asText("");
+        if (isNotifiableState(state)) {
+            lastWorkerStates.put(instanceId, state);
+        }
     }
 
     private boolean applyRevision(String instanceId, long revision) {

@@ -113,13 +113,11 @@ main {
 }
 
 .instance-item:hover {
-    background: rgba(80, 80, 100, 0.8);
     border-color: #00d4ff;
     transform: translateX(5px);
 }
 
 .instance-item.selected {
-    background: rgba(0, 212, 255, 0.2);
     border-color: #00d4ff;
 }
 
@@ -145,27 +143,41 @@ main {
 
 .instance-top {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
+    align-items: center;
+    min-height: 34px;
 }
 
-.instance-header {
+.instance-summary {
     min-width: 0;
     flex: 1;
-}
-
-.instance-title-row {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    min-width: 0;
+}
+
+.instance-hover-controls {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+}
+
+.instance-item:hover .instance-summary,
+.instance-item:focus-within .instance-summary {
+    display: none;
+}
+
+.instance-item:hover .instance-hover-controls,
+.instance-item:focus-within .instance-hover-controls {
+    display: flex;
 }
 
 .instance-menu-wrapper {
     position: relative;
     flex-shrink: 0;
+    margin-left: auto;
 }
 
 .instance-menu-btn {
@@ -226,33 +238,6 @@ main {
     background: rgba(239, 68, 68, 0.16);
 }
 
-.instance-status-line {
-    display: flex;
-    align-items: center;
-    font-size: 12px;
-    color: #a0a0a0;
-    min-width: 0;
-    width: 100%;
-}
-
-.status-line-label {
-    color: #8f9bb3;
-    font-weight: 600;
-    flex-shrink: 0;
-}
-
-.instance-status-message {
-    color: #d7d7dd;
-    line-height: 1.2;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-    flex: 1 1 auto;
-    width: 100%;
-}
-
 .status-badge {
     display: inline-block;
     padding: 3px 8px;
@@ -264,31 +249,32 @@ main {
 .auto-badge {
     background: rgba(168, 85, 247, 0.3);
     color: #c084fc;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
-.status-running {
+.instance-item.status-running {
     background: rgba(34, 197, 94, 0.3);
-    color: #22c55e;
 }
 
-.status-starting {
+.instance-item.status-starting {
     background: rgba(59, 130, 246, 0.3);
-    color: #60a5fa;
 }
 
-.status-disconnected {
+.instance-item.status-disconnected {
+    background: rgba(168, 85, 247, 0.3);
+}
+
+.instance-item.status-logged-out {
     background: rgba(249, 115, 22, 0.3);
-    color: #fb923c;
 }
 
-.status-restarting {
-    background: rgba(249, 115, 22, 0.3);
-    color: #fb923c;
+.instance-item.status-stopping {
+    background: #000;
 }
 
-.status-stopped {
-    background: rgba(239, 68, 68, 0.3);
-    color: #ef4444;
+.instance-item.status-stopped {
+    background: transparent;
 }
 
 .instance-actions {

@@ -59,6 +59,28 @@ class WorkerSocketHandlerTest {
     }
 
     @Test
+    void shouldTrackWorkerStartingAndRunningStates() throws Exception {
+        TestWorkerSocketHandler handler = new TestWorkerSocketHandler();
+        WebSocketSession session = openSession();
+        handler.receive(session, """
+                {"id":"registration","type":"request:register","from":"worker#1","to":"conductor",
+                 "timestamp":1,"status":100,"payload":{"instanceId":"worker#1"}}
+                """);
+        handler.receive(session, """
+                {"id":"state-1","type":"event:state-changed","from":"worker#1","to":"conductor",
+                 "status":200,"payload":{"state":"starting","message":"starting"}}
+                """);
+        assertEquals("starting", handler.getLastWorkerState("worker#1"));
+        handler.receive(session, """
+                {"id":"state-2","type":"event:state-changed","from":"worker#1","to":"conductor",
+                 "status":200,"payload":{"state":"running","message":"ready"}}
+                """);
+        assertEquals("running", handler.getLastWorkerState("worker#1"));
+        handler.afterConnectionClosed(session, CloseStatus.NORMAL);
+        assertNull(handler.getLastWorkerState("worker#1"));
+    }
+
+    @Test
     void shouldRequireRegisteredSessionAndCorrelatedStatusResponse() throws Exception {
         WorkerSocketHandler handler = new TestWorkerSocketHandler();
         WebSocketSession session = openSession();

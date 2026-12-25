@@ -19,6 +19,7 @@ import org.enoch.conductor.startproperties.StartPropertiesRepository;
 import org.enoch.conductor.startproperties.StartPropertyTemplate;
 import org.enoch.common.status.StatusDetails;
 import org.enoch.common.config.ConfigEntry;
+import org.enoch.common.time.Time;
 import org.enoch.conductor.discord.DiscordBotService;
 import org.enoch.conductor.discord.DiscordStatusNotifier;
 import org.springframework.http.HttpStatus;
@@ -75,9 +76,7 @@ public class InstanceController {
                 .map(profile -> {
                     Map<String, Object> item = new HashMap<>();
                     item.put("id", profile.getId());
-                    item.put("autoStart", profile.isAutoStart());
-                    item.put("time", profile.getTime());
-                    item.put("autoMode", profile.isAutoMode());
+                    item.put("auto-start", profile.getAutoStart());
                     item.put("databaseName", profile.getDatabaseName());
                     item.put("properties", profile.getProperties());
                     item.put("discordChannelId", profile.getDiscordChannelId());
@@ -188,8 +187,6 @@ public class InstanceController {
         }
         
         try {
-            profile.setAutoMode(false);
-            profileRepository.save(profile);
             processService.start(profile);
         } catch (IOException e) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -198,25 +195,6 @@ public class InstanceController {
             ));
         }
         return ResponseEntity.ok(Map.of("message", "Instance started", "id", id));
-    }
-
-    @PostMapping("/{id}/start-auto")
-    public ResponseEntity<Map<String, String>> startInstanceAutomatically(@PathVariable String id) throws Exception {
-        InstanceProfile profile = profileRepository.loadAll().stream()
-                .filter(p -> p.getId().equals(id))
-                .findFirst()
-                .orElse(null);
-        if (profile == null) {
-            return ResponseEntity.notFound().build();
-        }
-        try {
-            profile.setAutoMode(true);
-            profileRepository.save(profile);
-            processService.startAutomatically(profile);
-        } catch (IOException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage(), "id", id));
-        }
-        return ResponseEntity.ok(Map.of("message", "Instance started in auto mode", "id", id));
     }
 
     @PostMapping("/{id}/start-without-properties")
@@ -242,18 +220,7 @@ public class InstanceController {
     }
 
     @PostMapping("/{id}/stop")
-    public ResponseEntity<Map<String, String>> stopInstance(@PathVariable String id) throws Exception {
-        profileRepository.loadAll().stream()
-                .filter(profile -> profile.getId().equals(id))
-                .findFirst()
-                .ifPresent(profile -> {
-                    profile.setAutoMode(false);
-                    try {
-                        profileRepository.save(profile);
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
+    public ResponseEntity<Map<String, String>> stopInstance(@PathVariable String id) {
         processService.stop(id);
         return ResponseEntity.ok(Map.of("message", "Instance stopped", "id", id));
     }
@@ -296,9 +263,7 @@ public class InstanceController {
         boolean running = processService.isRunning(id);
         status.put("running", running);
         status.put("state", processService.getState(id));
-        status.put("autoStart", profile.isAutoStart());
-        status.put("time", profile.getTime());
-        status.put("autoMode", profile.isAutoMode());
+        status.put("auto-start", profile.getAutoStart());
         status.put("databaseName", profile.getDatabaseName());
         status.put("properties", profile.getProperties());
         status.put("discordChannelId", profile.getDiscordChannelId());
@@ -517,7 +482,6 @@ public class InstanceController {
     private void materializeInstance(String id, String templateName, String databaseName, Map<String, String> placeholderValues) throws Exception {
         InstanceProfile profile = new InstanceProfile();
         profile.setId(id);
-        profile.setAutoStart(true);
         profile.setDatabaseName(databaseName);
 
         try {
@@ -537,22 +501,52 @@ public class InstanceController {
         }
     }
 
-    @PostMapping("/{id}/autostart/toggle")
-    public ResponseEntity<Map<String, Object>> toggleAutoStart(@PathVariable String id) throws Exception {
+    @PutMapping("/{id}/auto-start")
+    public ResponseEntity<Map<String, Object>> updateAutoStart(@PathVariable String id,
+                                                                 @RequestBody Map<String, String> request) throws Exception {
         InstanceProfile profile = profileRepository.findById(id).orElse(null);
-
         if (profile == null) {
             return ResponseEntity.notFound().build();
         }
 
-        profile.setAutoStart(!profile.isAutoStart());
+        String autoStart = request == null ? null : request.get("auto-start");
+        if (!isValidAutoStartSchedule(autoStart)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid auto-start schedule"));
+        }
+        profile.setAutoStart(autoStart);
         profileRepository.save(profile);
+        processService.applyAutomaticSchedules();
+        return ResponseEntity.ok(Map.of("id", id, "auto-start", autoStart));
+    }
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Auto-start updated",
-                "id", id,
-                "autoStart", profile.isAutoStart()
-        ));
+    private boolean isValidAutoStartSchedule(String autoStart) {
+        if (autoStart == null || autoStart.isEmpty()) {
+            return false;
+        }
+        String plan = autoStart.startsWith("off") ? autoStart.substring(3)
+                : autoStart.startsWith("on") ? autoStart.substring(2) : autoStart;
+        if (plan.isEmpty()) {
+            return autoStart.equals("on") || autoStart.equals("off");
+        }
+        try {
+            for (String interval : plan.split(";", -1)) {
+                String[] endpoints = interval.split("-", -1);
+                if (endpoints.length != 2) {
+                    return false;
+                }
+                for (String endpoint : endpoints) {
+                    String[] parts = endpoint.split("\\?", -1);
+                    if (parts.length > 2 || parts[0].isEmpty()
+                            || (parts.length == 2 && parts[1].isEmpty())) {
+                        return false;
+                    }
+                    new Time(endpoint).getValue();
+                }
+            }
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     @PostMapping("/{id}/discord/channel")

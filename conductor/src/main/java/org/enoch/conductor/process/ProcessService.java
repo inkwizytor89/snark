@@ -30,7 +30,8 @@ public class ProcessService {
 
     private final Map<String, InstanceRuntime> runtimes = new ConcurrentHashMap<>();
     private final Map<String, InstanceProfile> managedProfiles = new ConcurrentHashMap<>();
-    private final Set<String> restartingInstances = ConcurrentHashMap.newKeySet();
+    private final Set<String> stoppingInstances = ConcurrentHashMap.newKeySet();
+    private final Set<String> startingInstances = ConcurrentHashMap.newKeySet();
     private final Set<String> automaticInstances = ConcurrentHashMap.newKeySet();
     private final String instancesDirPath;
     private final long workerDisconnectTimeoutMillis;
@@ -58,55 +59,21 @@ public class ProcessService {
     }
 
     @PostConstruct
-    public void autoStartInstances() throws Exception {
-        List<InstanceProfile> profiles = profileRepository.loadAll();
-
-        for (InstanceProfile profile : profiles) {
-            if (profile.isAutoMode()) {
-                automaticInstances.add(profile.getId());
-            }
-            if (profile.isAutoMode()) {
-                try {
-                    if (TimeScheduler.parse(profile.getTime()).isOn()) {
-                        System.out.println("Auto-starting instance: " + profile.getId());
-                        start(profile, true);
-                    }
-                } catch (Exception e) {
-                    System.err.println("Failed to evaluate auto mode for instance " + profile.getId());
-                    e.printStackTrace();
-                }
-            } else if (profile.isAutoStart()) {
-                try {
-                    System.out.println("Auto-starting instance: " + profile.getId());
-                    start(profile);
-                } catch (Exception e) {
-                    System.err.println("Failed to auto-start instance " + profile.getId());
-                    e.printStackTrace();
-                }
-            }
-        }
-        System.out.println("Auto-starting instances completed. Currently running instances: " + runtimes.keySet());
+    public void autoStartInstances() {
+        applyAutomaticSchedules();
     }
 
     /**
      * Starts an instance based on its profile.
      */
     public synchronized void start(InstanceProfile profile) throws Exception {
-        profile.setAutoMode(false);
         automaticInstances.remove(profile.getId());
         start(profile, true);
     }
 
     public synchronized void startWithoutProperties(InstanceProfile profile) throws Exception {
-        profile.setAutoMode(false);
         automaticInstances.remove(profile.getId());
         start(profile, false);
-    }
-
-    public synchronized void startAutomatically(InstanceProfile profile) throws Exception {
-        profile.setAutoMode(true);
-        automaticInstances.add(profile.getId());
-        start(profile, true);
     }
 
     private synchronized void start(InstanceProfile profile, boolean withProperties) throws Exception {
@@ -156,13 +123,9 @@ public class ProcessService {
      */
     public synchronized void stop(String id) {
         managedProfiles.remove(id);
-        restartingInstances.remove(id);
+        startingInstances.remove(id);
         automaticInstances.remove(id);
         stopRuntime(id, runtimes.get(id));
-    }
-
-    public boolean isAutomatic(String id) {
-        return automaticInstances.contains(id);
     }
 
     private void stopRuntime(String id, InstanceRuntime runtime) {
@@ -178,6 +141,7 @@ public class ProcessService {
 
         System.err.println("Stopping instance with id " + id + " and pid " + runtime.getPid());
         Process process = runtime.getProcess();
+        stoppingInstances.add(id);
         try {
             boolean stopRequested = false;
             try {
@@ -195,15 +159,18 @@ public class ProcessService {
                     }
                 }
             }
+            runtime.setOnline(false);
+            runtimes.remove(id, runtime);
+            if (notifyStopped) {
+                publishState(id, "stopped");
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException("Interrupted while stopping instance " + id, e);
-        }
-        runtime.setOnline(false);
-
-        runtimes.remove(id, runtime);
-        if (notifyStopped) {
-            publishState(id, "stopped");
+        } finally {
+            if (notifyStopped) {
+                stoppingInstances.remove(id);
+            }
         }
     }
 
@@ -212,38 +179,64 @@ public class ProcessService {
      */
     public synchronized void restart(InstanceProfile profile) throws Exception {
         managedProfiles.put(profile.getId(), profile);
-        restartingInstances.add(profile.getId());
+        String id = profile.getId();
+        InstanceRuntime runtime = runtimes.get(id);
+        if (runtime != null && runtime.getProcess().isAlive()) {
+            stoppingInstances.add(id);
+        } else {
+            startingInstances.add(id);
+        }
         try {
-            publishState(profile.getId(), "restarting");
-            stopRuntime(profile.getId(), runtimes.get(profile.getId()), false);
+            if (runtime != null && runtime.getProcess().isAlive()) {
+                publishState(id, "stopping");
+                stopRuntime(id, runtime, false);
+            }
+            startingInstances.add(id);
+            stoppingInstances.remove(id);
             Thread.sleep(1000);
             start(profile, true);
         } finally {
-            restartingInstances.remove(profile.getId());
+            stoppingInstances.remove(id);
+            startingInstances.remove(id);
+            if (runtime != null) {
+                runtime.setRestartRequested(false);
+            }
         }
     }
 
     @Scheduled(fixedRate = 60000)
     public synchronized void applyAutomaticSchedules() {
+        List<InstanceProfile> profiles;
         try {
-            for (InstanceProfile profile : profileRepository.loadAll()) {
-                if (!profile.isAutoMode()) {
+            profiles = profileRepository.loadAll();
+        } catch (Exception e) {
+            System.err.println("Failed to load automatic instance schedules: " + e.getMessage());
+            e.printStackTrace();
+            return;
+        }
+        for (InstanceProfile profile : profiles) {
+            try {
+                String id = profile.getId();
+                if (profile.getAutoStart().startsWith("off")) {
+                    automaticInstances.remove(id);
+                    if (managedProfiles.containsKey(id)) {
+                        managedProfiles.put(id, profile);
+                    }
                     continue;
                 }
-                String id = profile.getId();
                 automaticInstances.add(id);
                 managedProfiles.put(id, profile);
-                boolean shouldRun = TimeScheduler.parse(profile.getTime()).isOn();
+                boolean shouldRun = TimeScheduler.parse(profile.getAutoStart()).isOn();
                 boolean running = isRunning(id);
                 if (shouldRun && !running) {
                     start(profile, true);
                 } else if (!shouldRun && running) {
                     stopRuntime(id, runtimes.get(id));
                 }
+            } catch (Exception e) {
+                System.err.println("Failed to apply automatic schedule for instance " + profile.getId() + ": " + e.getMessage());
+                e.printStackTrace();
             }
-        } catch (Exception e) {
-            System.err.println("Failed to apply automatic instance schedules: " + e.getMessage());
-            e.printStackTrace();
         }
     }
 
@@ -254,11 +247,12 @@ public class ProcessService {
             InstanceProfile profile = entry.getValue();
             InstanceRuntime runtime = runtimes.get(id);
             try {
-                boolean automaticOff = profile.isAutoMode()
-                        && !TimeScheduler.parse(profile.getTime()).isOn();
+                boolean automaticOff = automaticInstances.contains(id)
+                        && !TimeScheduler.parse(profile.getAutoStart()).isOn();
                 if (runtime != null && runtime.isRestartRequested()) {
                     if (automaticOff) {
                         runtime.setRestartRequested(false);
+                        stoppingInstances.remove(id);
                         continue;
                     }
                     System.err.println("Worker requested restart; restarting instance " + id);
@@ -276,9 +270,13 @@ public class ProcessService {
                         runtime.setOnline(false);
                         runtimes.remove(id, runtime);
                         System.err.println("Worker process exited unexpectedly; restarting instance " + id);
-                        publishState(id, "restarting");
                     }
-                    start(profile);
+                    startingInstances.add(id);
+                    try {
+                        start(profile, true);
+                    } finally {
+                        startingInstances.remove(id);
+                    }
                     continue;
                 }
 
@@ -315,13 +313,17 @@ public class ProcessService {
     }
 
     private void requestRestart(String id, String reason) {
+        if (stoppingInstances.contains(id)) {
+            System.err.println("Ignoring restart request while instance is stopping: " + id);
+            return;
+        }
         InstanceRuntime runtime = runtimes.get(id);
         if (runtime == null || !runtime.getProcess().isAlive()) {
             System.err.println("Ignoring restart request from an unmanaged or stopped worker " + id);
             return;
         }
         runtime.setRestartRequested(true);
-        restartingInstances.add(id);
+        stoppingInstances.add(id);
         System.err.println("Worker restart requested for " + id + ": " + reason);
     }
 
@@ -334,27 +336,30 @@ public class ProcessService {
     }
 
     public String getState(String id) {
-        if (restartingInstances.contains(id)) {
-            return "restarting";
+        if (stoppingInstances.contains(id)) {
+            return "stopping";
+        }
+        if (startingInstances.contains(id)) {
+            return "starting";
         }
         InstanceRuntime runtime = runtimes.get(id);
         if (runtime == null || !runtime.getProcess().isAlive()) {
             return "stopped";
         }
 
-        if (runtime.isRestartRequested()) {
-            return "restarting";
-        }
-
         String lastStatusMessage = getLastStatusMessage(id);
-        if (lastStatusMessage != null && lastStatusMessage.startsWith("Waiting for next attempt at ")) {
+        long lastStatusUpdatedAt = getLastStatusUpdatedAt(id);
+        if (lastStatusUpdatedAt >= runtime.getStartedAt()
+                && lastStatusMessage != null && lastStatusMessage.startsWith("Waiting for next attempt at ")) {
             return "logged_out";
         }
 
         if (workerSocketHandler.isRegistered(id)) {
             runtime.setWorkerRegistered(true);
             runtime.setDisconnectedSince(0);
-            return getLastStatusUpdatedAt(id) >= runtime.getStartedAt() ? "running" : "starting";
+            return lastStatusUpdatedAt >= runtime.getStartedAt()
+                    && !"starting".equals(workerSocketHandler.getLastWorkerState(id))
+                    ? "running" : "starting";
         }
 
         return hasRegisteredCurrentProcess(runtime, id) ? "disconnected" : "starting";
