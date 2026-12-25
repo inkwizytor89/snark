@@ -91,6 +91,52 @@ class ProcessServiceTest {
     }
 
     @Test
+    void shouldGracefullyStopAutomaticAndManuallyStartedWorkersWhenConductorShutsDown() throws Exception {
+        ProfileRepository repository = mock(ProfileRepository.class);
+        WorkerSocketHandler sockets = mock(WorkerSocketHandler.class);
+        WorkerProcessLauncher launcher = mock(WorkerProcessLauncher.class);
+        Process automaticProcess = mock(Process.class);
+        Process manualProcess = mock(Process.class);
+        InstanceProfile automaticProfile = profile("automatic");
+        automaticProfile.setAutoStart("on");
+        InstanceProfile manualProfile = profile("manual-at-shutdown");
+        when(repository.loadAll()).thenReturn(List.of(automaticProfile, manualProfile));
+        when(repository.resolvePropertiesPath(automaticProfile))
+                .thenReturn(temporaryDirectory.resolve("automatic.properties"));
+        when(repository.resolvePropertiesPath(manualProfile))
+                .thenReturn(temporaryDirectory.resolve("manual.properties"));
+        when(launcher.launch(eq(automaticProfile), any(Path.class), any(Path.class))).thenReturn(automaticProcess);
+        when(launcher.launch(eq(manualProfile), any(Path.class), any(Path.class))).thenReturn(manualProcess);
+        when(automaticProcess.isAlive()).thenReturn(true);
+        when(manualProcess.isAlive()).thenReturn(true);
+        when(automaticProcess.pid()).thenReturn(60L);
+        when(manualProcess.pid()).thenReturn(61L);
+        when(sockets.requestStop(automaticProfile.getId())).thenReturn(true);
+        when(sockets.requestStop(manualProfile.getId())).thenReturn(true);
+        when(automaticProcess.waitFor(anyLong(), any(TimeUnit.class))).thenReturn(true);
+        when(manualProcess.waitFor(anyLong(), any(TimeUnit.class))).thenReturn(true);
+
+        ProcessService service = new ProcessService(temporaryDirectory.toString(), 30_000L,
+                repository, sockets, launcher, mock(InstanceLogService.class), null);
+        service.autoStartInstances();
+        service.start(manualProfile);
+
+        service.shutdown();
+
+        verify(sockets).requestStop(automaticProfile.getId());
+        verify(sockets).requestStop(manualProfile.getId());
+        verify(automaticProcess, org.mockito.Mockito.never()).destroy();
+        verify(manualProcess, org.mockito.Mockito.never()).destroy();
+        assertEquals("stopped", service.getState(automaticProfile.getId()));
+        assertEquals("stopped", service.getState(manualProfile.getId()));
+
+        service.applyAutomaticSchedules();
+        service.recoverUnexpectedlyStoppedInstances();
+        verify(launcher, times(1)).launch(eq(automaticProfile), any(Path.class), any(Path.class));
+        verify(launcher, times(1)).launch(eq(manualProfile), any(Path.class), any(Path.class));
+    }
+
+    @Test
     void shouldReportStoppingUntilWorkerHasExited() throws Exception {
         ProfileRepository repository = mock(ProfileRepository.class);
         WorkerSocketHandler sockets = mock(WorkerSocketHandler.class);

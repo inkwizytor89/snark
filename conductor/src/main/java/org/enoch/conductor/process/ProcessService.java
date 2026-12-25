@@ -10,13 +10,18 @@ import org.enoch.common.status.StatusDetails;
 import org.enoch.common.time.TimeScheduler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +38,7 @@ public class ProcessService {
     private final Set<String> stoppingInstances = ConcurrentHashMap.newKeySet();
     private final Set<String> startingInstances = ConcurrentHashMap.newKeySet();
     private final Set<String> automaticInstances = ConcurrentHashMap.newKeySet();
+    private volatile boolean shuttingDown;
     private final String instancesDirPath;
     private final long workerDisconnectTimeoutMillis;
     private final ProfileRepository profileRepository;
@@ -63,6 +69,58 @@ public class ProcessService {
         applyAutomaticSchedules();
     }
 
+    @EventListener(ContextClosedEvent.class)
+    public void onContextClosed(ContextClosedEvent event) {
+        shutdown();
+    }
+
+    @PreDestroy
+    public synchronized void shutdown() {
+        shuttingDown = true;
+        List<Map.Entry<String, InstanceRuntime>> activeRuntimes = new ArrayList<>(runtimes.entrySet());
+        Map<String, Boolean> stopRequests = new HashMap<>();
+
+        for (Map.Entry<String, InstanceRuntime> entry : activeRuntimes) {
+            String id = entry.getKey();
+            stoppingInstances.add(id);
+            stopRequests.put(id, requestGracefulStop(id));
+        }
+
+        boolean interrupted = false;
+        for (Map.Entry<String, InstanceRuntime> entry : activeRuntimes) {
+            String id = entry.getKey();
+            InstanceRuntime runtime = entry.getValue();
+            try {
+                stopRuntimeAfterRequest(id, runtime, stopRequests.get(id), false);
+            } catch (InterruptedException e) {
+                interrupted = true;
+                Thread.interrupted();
+                Process process = runtime.getProcess();
+                process.destroyForcibly();
+                try {
+                    if (process.waitFor(5, TimeUnit.SECONDS)) {
+                        runtime.setOnline(false);
+                        runtimes.remove(id, runtime);
+                    } else {
+                        System.err.println("Instance did not terminate after interruption during conductor shutdown: " + id);
+                    }
+                } catch (InterruptedException interruptedException) {
+                    interrupted = true;
+                    Thread.interrupted();
+                    System.err.println("Interrupted again while forcing instance to stop: " + id);
+                }
+            } catch (RuntimeException e) {
+                System.err.println("Failed to stop instance " + id + " during conductor shutdown: " + e.getMessage());
+                e.printStackTrace();
+            } finally {
+                stoppingInstances.remove(id);
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     /**
      * Starts an instance based on its profile.
      */
@@ -77,6 +135,9 @@ public class ProcessService {
     }
 
     private synchronized void start(InstanceProfile profile, boolean withProperties) throws Exception {
+        if (shuttingDown) {
+            throw new IllegalStateException("Cannot start an instance while the conductor is shutting down");
+        }
         managedProfiles.put(profile.getId(), profile);
         InstanceRuntime currentRuntime = runtimes.get(profile.getId());
         if (currentRuntime != null && currentRuntime.getProcess().isAlive()) {
@@ -140,30 +201,9 @@ public class ProcessService {
         }
 
         System.err.println("Stopping instance with id " + id + " and pid " + runtime.getPid());
-        Process process = runtime.getProcess();
         stoppingInstances.add(id);
         try {
-            boolean stopRequested = false;
-            try {
-                stopRequested = workerSocketHandler.requestStop(id);
-            } catch (Exception e) {
-                System.err.println("Failed to request graceful shutdown for instance " + id + ": " + e.getMessage());
-            }
-
-            if (!stopRequested || !process.waitFor(GRACEFUL_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                process.destroy();
-                if (!process.waitFor(5, TimeUnit.SECONDS)) {
-                    process.destroyForcibly();
-                    if (!process.waitFor(5, TimeUnit.SECONDS)) {
-                        throw new IllegalStateException("Process did not terminate after forced shutdown: " + id);
-                    }
-                }
-            }
-            runtime.setOnline(false);
-            runtimes.remove(id, runtime);
-            if (notifyStopped) {
-                publishState(id, "stopped");
-            }
+            stopRuntimeAfterRequest(id, runtime, requestGracefulStop(id), notifyStopped);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException("Interrupted while stopping instance " + id, e);
@@ -171,6 +211,34 @@ public class ProcessService {
             if (notifyStopped) {
                 stoppingInstances.remove(id);
             }
+        }
+    }
+
+    private boolean requestGracefulStop(String id) {
+        try {
+            return workerSocketHandler.requestStop(id);
+        } catch (Exception e) {
+            System.err.println("Failed to request graceful shutdown for instance " + id + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void stopRuntimeAfterRequest(String id, InstanceRuntime runtime, boolean stopRequested,
+                                         boolean notifyStopped) throws InterruptedException {
+        Process process = runtime.getProcess();
+        if (!stopRequested || !process.waitFor(GRACEFUL_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            process.destroy();
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Process did not terminate after forced shutdown: " + id);
+                }
+            }
+        }
+        runtime.setOnline(false);
+        runtimes.remove(id, runtime);
+        if (notifyStopped) {
+            publishState(id, "stopped");
         }
     }
 
@@ -206,6 +274,9 @@ public class ProcessService {
 
     @Scheduled(fixedRate = 60000)
     public synchronized void applyAutomaticSchedules() {
+        if (shuttingDown) {
+            return;
+        }
         List<InstanceProfile> profiles;
         try {
             profiles = profileRepository.loadAll();
@@ -242,6 +313,9 @@ public class ProcessService {
 
     @Scheduled(fixedDelayString = "${conductor.instances-monitor-interval:5000}")
     public synchronized void recoverUnexpectedlyStoppedInstances() {
+        if (shuttingDown) {
+            return;
+        }
         for (Map.Entry<String, InstanceProfile> entry : managedProfiles.entrySet()) {
             String id = entry.getKey();
             InstanceProfile profile = entry.getValue();
@@ -313,7 +387,7 @@ public class ProcessService {
     }
 
     private void requestRestart(String id, String reason) {
-        if (stoppingInstances.contains(id)) {
+        if (shuttingDown || stoppingInstances.contains(id)) {
             System.err.println("Ignoring restart request while instance is stopping: " + id);
             return;
         }
