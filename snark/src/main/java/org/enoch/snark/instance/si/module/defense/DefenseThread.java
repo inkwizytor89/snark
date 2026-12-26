@@ -116,8 +116,8 @@ public class DefenseThread extends AbstractThread {
 
         if (isMoreColonies()) {
             sendCommand = fleetToAnotherMoon(source);
-        } else if (isEspionageProbe(source)) {
-            sendCommand = fleetOnSpy(source);
+        } else if (isTravelPossible(source)) {
+            sendCommand = fleetOnTravel(source);
         } else {
             if (recall == null)
                 recall = new Duration("350S?50S");
@@ -132,8 +132,9 @@ public class DefenseThread extends AbstractThread {
         return sendCommand;
     }
 
-    private static boolean isEspionageProbe(ColonyEntity sourceEntity) {
-        return sourceEntity.espionageProbe != null && sourceEntity.espionageProbe > 0;
+    private static boolean isTravelPossible(ColonyEntity sourceEntity) {
+        return true;
+//        return sourceEntity.espionageProbe != null && sourceEntity.espionageProbe > 0;
     }
 
     private boolean isMoreColonies() {
@@ -155,13 +156,13 @@ public class DefenseThread extends AbstractThread {
         return sendCommand;
     }
 
-    private FleetSendCommand fleetOnSpy(ColonyEntity source) {
+    private FleetSendCommand fleetOnTravel(ColonyEntity source) {
         Planet target = source.toPlanet();
 
         FleetSendCommand sendCommand = new FleetSendCommand();
         sendCommand.setSource(source);
         sendCommand.setTarget(new PlanetData(new TargetEntity(target.toSpace())));
-        sendCommand.setMission(SPY);
+        sendCommand.setMission(TRAVEL);
         sendCommand.setShipsMap(ALL_SHIPS);
         sendCommand.setResources(everything);
         sendCommand.setSpeed(10L);
