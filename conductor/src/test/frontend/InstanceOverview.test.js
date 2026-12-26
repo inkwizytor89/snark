@@ -17,6 +17,7 @@
     let cacheEntryLoads = 0;
     let cacheEntryPut;
     let failCacheEntryPut = false;
+    let managedThreadsRequests = 0;
     window.alert = (message) => { alertMessage = message; };
 
     window.fetch = async (url, options = {}) => {
@@ -45,6 +46,9 @@
                 payload = { instanceId: 'worker', entries: [{ id: 1, key: '<key>',
                     value: cacheEntryPut?.value ?? '<value>', created: '2026-01-01', updated: '2026-01-02' }] };
             }
+        } else if (url === '/api/instances/worker/managed-threads') {
+            managedThreadsRequests++;
+            payload = [{ name: 'module.worker', description: '<Running>', parameters: { source: '<all>', interval: '5m' } }];
         } else if (url === '/api/instances/worker/stop') {
             stopRequests++;
             return new Promise((resolve) => { finishStop = resolve; });
@@ -122,6 +126,20 @@
                 'Manual action buttons and the menu must be aligned on opposite sides');
             assert(menuRule.style.marginLeft === 'auto', 'The menu must align to the right of the card');
             assert(!document.querySelector('.detail-header .status-badge'), 'Overview must not show a state badge');
+            assert(managedThreadsRequests === 0, 'Managed threads must load only after Refresh is clicked');
+            document.querySelector('[data-managed-threads-action="refresh"]').click();
+            await wait();
+            assert(managedThreadsRequests === 1, 'Refresh must request managed thread status');
+            const managedThread = document.querySelector('.managed-thread');
+            assert(managedThread.querySelector('summary').textContent.includes('module.worker')
+                    && managedThread.querySelector('summary').textContent.includes('<Running>'),
+                'Managed thread name and description must be visible');
+            assert(!managedThread.querySelector('.managed-thread-parameters'),
+                'Managed thread parameters must stay collapsed initially');
+            managedThread.querySelector('summary').click();
+            assert(managedThread.querySelector('.managed-thread-parameters').textContent.includes('<all>')
+                    && managedThread.querySelector('.managed-thread-parameters').textContent.includes('source'),
+                'Expanded managed thread must show its parameter names and values as text');
 
             document.querySelector('[data-detail-tab="expressions"]').click();
             await wait();

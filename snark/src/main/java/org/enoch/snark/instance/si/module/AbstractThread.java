@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.snark.config.ThreadConfig;
 import org.enoch.common.RunningState;
 import org.enoch.common.NumberUtil;
 import org.enoch.snark.action.command.AbstractCommand;
@@ -45,7 +46,7 @@ import static org.enoch.snark.instance.si.module.ThreadMap.*;
  */
 @NoArgsConstructor(force = true)
 @Slf4j
-public abstract class AbstractThread extends ExecutorImpl {
+public abstract class AbstractThread extends ExecutorImpl implements ThreadConfig {
 
     public static final long NO_LIMIT = -1L;
     public static final String PROCESSING_SUFFIX = "_processing";
@@ -72,7 +73,7 @@ public abstract class AbstractThread extends ExecutorImpl {
     protected Duration pause = new Duration("1M");
     private volatile boolean isLive = true;
     protected Long limit = NO_LIMIT;
-    protected String currentStateDescription = "UNKNOWN";
+    protected volatile String currentStateDescription = "UNKNOWN";
 
     protected CommandContainer container = new CommandContainer();
     private final Map<String, String> notification = new ConcurrentHashMap<>();
@@ -237,7 +238,20 @@ public abstract class AbstractThread extends ExecutorImpl {
         }
     }
 
+    @Override
     public abstract ThreadDefinition threadConfiguration(String thread, String module);
+
+    public String getCurrentStateDescription() {
+        return currentStateDescription;
+    }
+
+    public Map<String, String> getManagedParameters() {
+        if (threadEntity == null) {
+            return Map.of();
+        }
+        String module = threadEntity.module == null ? null : threadEntity.module.name;
+        return managedParameters(threadEntity.name, module);
+    }
 
     @Override
     public String toString() {

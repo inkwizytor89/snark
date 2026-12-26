@@ -367,6 +367,81 @@ main {
     grid-column: 1 / -1;
 }
 
+.managed-threads {
+    background: rgba(30, 30, 46, 0.65);
+    border: 1px solid #404060;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+.managed-threads-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.managed-threads-header .detail-label {
+    margin-bottom: 0;
+}
+
+.managed-threads-message {
+    color: #a0a0a0;
+    font-size: 12px;
+    margin-top: 10px;
+}
+
+.managed-threads-message.is-error {
+    color: #fca5a5;
+}
+
+.managed-thread {
+    border-top: 1px solid #404060;
+    margin-top: 8px;
+    padding-top: 8px;
+}
+
+.managed-thread summary {
+    cursor: pointer;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: baseline;
+}
+
+.managed-thread-name {
+    color: #00d4ff;
+    font-weight: 700;
+}
+
+.managed-thread-description {
+    color: #c4c8d4;
+}
+
+.managed-thread-parameters {
+    display: grid;
+    grid-template-columns: minmax(100px, max-content) minmax(0, 1fr);
+    gap: 5px 12px;
+    margin: 10px 0 2px 20px;
+    font-size: 12px;
+}
+
+.managed-thread-parameters dt {
+    color: #8f9bb3;
+    overflow-wrap: anywhere;
+}
+
+.managed-thread-parameters dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.managed-thread-empty {
+    color: #a0a0a0;
+    font-size: 12px;
+    margin: 10px 0 2px 20px;
+}
+
 .detail-label {
     display: block;
     color: #8f9bb3;

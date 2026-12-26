@@ -1,7 +1,9 @@
 package org.enoch.conductor.api;
 
 import org.enoch.common.config.ConfigEntry;
+import org.enoch.common.config.ManagedThread;
 import org.enoch.conductor.config.InstanceConfigService;
+import org.enoch.conductor.config.InstanceThreadConfigurationService;
 import org.enoch.conductor.instance.InstanceProfile;
 import org.enoch.conductor.instance.ProfileRepository;
 import org.enoch.conductor.process.ProcessService;
@@ -20,6 +22,8 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,6 +35,7 @@ class InstanceConfigImportControllerTest {
 
     private ProfileRepository profileRepository;
     private InstanceConfigService instanceConfigService;
+    private InstanceThreadConfigurationService instanceThreadConfigurationService;
     private MockMvc mvc;
 
     @BeforeEach
@@ -39,6 +44,7 @@ class InstanceConfigImportControllerTest {
         org.mockito.Mockito.when(settings.getInstancesDir()).thenReturn(directory.toString());
         profileRepository = new ProfileRepository(settings);
         instanceConfigService = mock(InstanceConfigService.class);
+        instanceThreadConfigurationService = mock(InstanceThreadConfigurationService.class);
 
         InstanceProfile profile = new InstanceProfile();
         profile.setId("worker");
@@ -47,8 +53,20 @@ class InstanceConfigImportControllerTest {
 
         InstanceController controller = new InstanceController(
                 mock(ProcessService.class), profileRepository, null, instanceConfigService,
-                null, null, settings, null, null);
+                instanceThreadConfigurationService, null, settings, null, null);
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
+    }
+
+    @Test
+    void returnsManagedThreadStateForOverviewRefresh() throws Exception {
+        when(instanceThreadConfigurationService.fetchManagedThreads("worker")).thenReturn(List.of(
+                new ManagedThread("module.thread", "Running task", java.util.Map.of("interval", "5m"))));
+
+        mvc.perform(get("/api/instances/worker/managed-threads"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("module.thread"))
+                .andExpect(jsonPath("$[0].description").value("Running task"))
+                .andExpect(jsonPath("$[0].parameters.interval").value("5m"));
     }
 
     @Test

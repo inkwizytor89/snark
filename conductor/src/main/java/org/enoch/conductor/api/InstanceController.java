@@ -699,6 +699,25 @@ public class InstanceController {
         }
     }
 
+    @GetMapping("/{id}/managed-threads")
+    public ResponseEntity<?> getManagedThreads(@PathVariable String id) throws Exception {
+        if (profileRepository.findById(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            return ResponseEntity.ok(instanceThreadConfigurationService.fetchManagedThreads(id));
+        } catch (RuntimeException e) {
+            String message = e.getMessage() == null ? "Unknown managed thread error" : e.getMessage();
+            if (message.contains("timed out")) {
+                return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT).body(Map.of("error", message));
+            }
+            if (message.contains("offline") || message.contains("disconnected")) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", message));
+            }
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", message));
+        }
+    }
+
     @GetMapping("/{id}/coordinate-functions")
     public ResponseEntity<?> getCoordinateFunctions(@PathVariable String id) throws Exception {
         if (profileRepository.findById(id).isEmpty()) {

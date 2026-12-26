@@ -7,6 +7,7 @@ import jakarta.annotation.PostConstruct;
 import org.enoch.common.command.CommandMessage;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.common.config.ModuleDefinition;
+import org.enoch.common.config.ManagedThread;
 import org.enoch.conductor.ws.WorkerSocketHandler;
 import org.springframework.stereotype.Service;
 
@@ -75,6 +76,43 @@ public class InstanceThreadConfigurationService {
             throw new RuntimeException("Worker configuration REST request interrupted", e);
         } catch (Exception e) {
             return fetchManagedDefinitionsOverWebSocket(instanceId);
+        }
+    }
+
+    public List<ManagedThread> fetchManagedThreads(String instanceId) {
+        if (workerSocketHandler.getRegisteredSessionId(instanceId) == null) {
+            throw new RuntimeException("Instance is offline");
+        }
+
+        int port = WorkerRestPortResolver.resolve(instanceId);
+        try {
+            URI uri = URI.create("http://127.0.0.1:" + port
+                    + "/api/internal/configurations/managed-threads?instanceId="
+                    + java.net.URLEncoder.encode(instanceId, "UTF-8"));
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .timeout(java.time.Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = HttpClient.newHttpClient().send(
+                    request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new RuntimeException("Worker managed threads REST returned HTTP " + response.statusCode());
+            }
+
+            List<ManagedThread> threads = objectMapper.readValue(
+                    response.body(), new TypeReference<List<ManagedThread>>() {});
+            if (threads == null || threads.stream().anyMatch(thread ->
+                    thread == null || thread.name() == null || thread.name().isBlank()
+                            || thread.description() == null || thread.parameters() == null
+                            || thread.parameters().keySet().stream().anyMatch(key -> key == null || key.isBlank()))) {
+                throw new RuntimeException("Worker managed threads REST returned invalid thread data");
+            }
+            return threads;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Worker managed threads REST request interrupted", e);
+        } catch (Exception e) {
+            throw new RuntimeException("Worker managed threads REST request failed: " + e.getMessage(), e);
         }
     }
 

@@ -2,6 +2,7 @@ package org.enoch.snark.instance.si;
 
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.common.config.ManagedThread;
 import org.enoch.snark.db.entity.ModuleEntity;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.db.entity.ThreadEntity;
@@ -109,6 +110,21 @@ class ThreadManagerTest {
         assertEquals("database-module", definitions.getFirst().getModule());
         assertEquals("worker", definitions.getFirst().getName());
         assertEquals("refresh", configs.get(4).getKey());
+    }
+
+    @Test
+    void reportsRunningThreadNamesDescriptionsAndParameters() {
+        AbstractThread runningInstance = mock(AbstractThread.class);
+        when(runningInstance.getThreadEntity()).thenReturn(databaseThread);
+        when(runningInstance.getCurrentStateDescription()).thenReturn("Refreshing status");
+        when(runningInstance.getManagedParameters()).thenReturn(java.util.Map.of("interval", "5m"));
+        when(threadBeanFactory.create(UpdateThread.class, databaseThread)).thenReturn(runningInstance);
+
+        manager.synchronizeThreads();
+
+        assertEquals(List.of(new ManagedThread(
+                "database-module.worker", "Refreshing status", java.util.Map.of("interval", "5m"))),
+                manager.managedThreadStatuses());
     }
 
     @Test

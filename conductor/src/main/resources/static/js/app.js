@@ -23,6 +23,7 @@ function initApp() {
     const commandsState = new Map();
     const expressionsState = new Map();
     const cacheEntriesStates = new Map();
+    const managedThreadsStates = new Map();
 
     const createSection = document.getElementById('createInstanceForm');
     const createToggleBtn = document.getElementById('createToggleBtn');
@@ -1044,6 +1045,7 @@ function initApp() {
         const propertiesClass = inst.properties ? '' : 'detail-value-error';
         const importState = getPropertiesImportState(inst.id);
         const selectedFileName = importState.file ? importState.file.name : 'Using configured properties file';
+        const managedThreads = renderManagedThreads(inst.id);
 
         return `
             <div class="detail-grid">
@@ -1091,7 +1093,81 @@ function initApp() {
                     <span class="detail-value">${escapeHtml(notifications)}</span>
                 </div>
             </div>
+            ${managedThreads}
         `;
+    }
+
+    function getManagedThreadsState(instanceId) {
+        if (!managedThreadsStates.has(instanceId)) {
+            managedThreadsStates.set(instanceId, { threads: [], status: 'idle', error: '', version: 0 });
+        }
+        return managedThreadsStates.get(instanceId);
+    }
+
+    function renderManagedThreads(instanceId) {
+        const state = getManagedThreadsState(instanceId);
+        const statusText = state.status === 'loading' ? 'Refreshing managed threads...'
+            : state.status === 'error' ? escapeHtml(state.error)
+                : state.status === 'idle' ? 'Select Refresh to load managed threads.'
+                    : state.threads.length ? '' : 'No managed threads.';
+        const rows = state.threads.map((thread) => {
+            const parameters = Object.entries(thread.parameters || {})
+                .sort(([left], [right]) => left.localeCompare(right));
+            const values = parameters.length
+                ? `<dl class="managed-thread-parameters">${parameters.map(([key, value]) => `
+                    <dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>
+                `).join('')}</dl>`
+                : '<div class="managed-thread-empty">No parameters</div>';
+            return `
+                <details class="managed-thread">
+                    <summary>
+                        <span class="managed-thread-name">${escapeHtml(thread.name)}</span>
+                        <span class="managed-thread-description">${escapeHtml(thread.description)}</span>
+                    </summary>
+                    ${values}
+                </details>
+            `;
+        }).join('');
+
+        return `
+            <section class="managed-threads detail-item-wide" aria-label="Managed threads">
+                <div class="managed-threads-header">
+                    <span class="detail-label">MANAGEMENT THREADS</span>
+                    <button type="button" class="btn-secondary btn-small" data-managed-threads-action="refresh"
+                            ${state.status === 'loading' ? 'disabled' : ''}>
+                        ${state.status === 'loading' ? 'Refreshing...' : 'Refresh'}
+                    </button>
+                </div>
+                ${statusText ? `<div class="managed-threads-message ${state.status === 'error' ? 'is-error' : ''}"
+                    role="status">${statusText}</div>` : ''}
+                ${rows}
+            </section>
+        `;
+    }
+
+    async function loadManagedThreads(instanceId) {
+        const state = getManagedThreadsState(instanceId);
+        if (state.status === 'loading') return;
+        const version = ++state.version;
+        state.status = 'loading';
+        state.error = '';
+        if (selectedInstance === instanceId && activeDetailsTab === 'overview') renderInstanceDetails();
+        try {
+            const threads = await apiRequestJson(
+                `/api/instances/${encodeURIComponent(instanceId)}/managed-threads`);
+            if (version !== state.version) return;
+            state.threads = Array.isArray(threads) ? threads : [];
+            state.status = 'loaded';
+        } catch (error) {
+            if (version !== state.version) return;
+            state.error = error.message || 'Managed threads could not be loaded.';
+            state.status = 'error';
+        } finally {
+            if (version === state.version && selectedInstance === instanceId
+                    && activeDetailsTab === 'overview') {
+                renderInstanceDetails();
+            }
+        }
     }
 
     function getPropertiesImportState(instanceId) {
@@ -2674,6 +2750,12 @@ function initApp() {
     });
 
     instanceDetails.addEventListener('click', (e) => {
+        const managedThreadsAction = e.target.closest('[data-managed-threads-action]');
+        if (managedThreadsAction && selectedInstance) {
+            loadManagedThreads(selectedInstance);
+            return;
+        }
+
         const tabButton = e.target.closest('[data-detail-tab]');
         if (tabButton) {
             activeDetailsTab = tabButton.dataset.detailTab;

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.common.config.ManagedThread;
 import org.enoch.common.time.Duration;
 import org.enoch.common.time.Schedule;
 import org.enoch.common.time.TimeScheduler;
@@ -42,7 +43,7 @@ public class ThreadManager implements ApplicationRunner {
     private final ThreadBeanFactory threadBeanFactory;
     private final DatabaseThreadTypeRegistry typeRegistry;
     private final ExpressionService expressionService;
-    private final Map<String, ManagedThread> managedThreads = new ConcurrentHashMap<>();
+    private final Map<String, ManagedThreadRuntime> managedThreads = new ConcurrentHashMap<>();
     private volatile boolean startupPropertiesLoadedComplete;
 
     @Override
@@ -126,7 +127,7 @@ public class ThreadManager implements ApplicationRunner {
     private void resetChangedThreads(List<ThreadEntity> activeThreads) {
         for (ThreadEntity thread : activeThreads) {
             String identity = thread.getThreadIdentity();
-            ManagedThread current = managedThreads.get(identity);
+            ManagedThreadRuntime current = managedThreads.get(identity);
             if (current == null) {
                 continue;
             }
@@ -149,7 +150,7 @@ public class ThreadManager implements ApplicationRunner {
     }
 
     private boolean hasChanged(
-            ManagedThread current,
+            ManagedThreadRuntime current,
             LocalDateTime moduleUpdated,
             LocalDateTime threadUpdated
     ) {
@@ -187,12 +188,12 @@ public class ThreadManager implements ApplicationRunner {
             return worker;
         });
         executor.submit(thread);
-        managedThreads.put(identity, new ManagedThread(thread, executor, moduleUpdated, threadUpdated));
+        managedThreads.put(identity, new ManagedThreadRuntime(thread, executor, moduleUpdated, threadUpdated));
         log.info("Started database thread {}", identity);
     }
 
     private void stopThread(String identity) {
-        ManagedThread managed = managedThreads.remove(identity);
+        ManagedThreadRuntime managed = managedThreads.remove(identity);
         if (managed == null) {
             return;
         }
@@ -203,7 +204,7 @@ public class ThreadManager implements ApplicationRunner {
 
     public void closeBrowserSessions() {
         List<ConsumerThread> consumers = managedThreads.values().stream()
-                .map(ManagedThread::thread)
+                .map(ManagedThreadRuntime::thread)
                 .filter(ConsumerThread.class::isInstance)
                 .map(ConsumerThread.class::cast)
                 .toList();
@@ -222,7 +223,7 @@ public class ThreadManager implements ApplicationRunner {
         }
     }
 
-    private record ManagedThread(
+    private record ManagedThreadRuntime(
             AbstractThread thread,
             ExecutorService executor,
             LocalDateTime moduleUpdated,
@@ -232,8 +233,20 @@ public class ThreadManager implements ApplicationRunner {
 
     public List<ThreadDefinition> managedDefinitions() {
         return managedThreads.values().stream()
-                .map(ManagedThread::thread)
+                .map(ManagedThreadRuntime::thread)
                 .map(this::managedDefinition)
+                .toList();
+    }
+
+    public List<ManagedThread> managedThreadStatuses() {
+        return managedThreads.entrySet().stream()
+                .map(entry -> {
+                    AbstractThread thread = entry.getValue().thread();
+                    return new ManagedThread(
+                            entry.getKey(),
+                            thread.getCurrentStateDescription(),
+                            thread.getManagedParameters());
+                })
                 .toList();
     }
 
