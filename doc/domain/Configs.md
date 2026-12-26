@@ -15,6 +15,7 @@ Other values are stored as config entries associated with a thread.
 
 The main implementation and data contracts are
 [`ConfigService`](../../snark/src/main/java/org/enoch/snark/config/ConfigService.java),
+[`ConfigFiles`](../../common/src/main/java/org/enoch/common/config/ConfigFiles.java),
 [`ModuleEntity`](../../snark/src/main/java/org/enoch/snark/db/entity/ModuleEntity.java),
 [`ThreadEntity`](../../snark/src/main/java/org/enoch/snark/db/entity/ThreadEntity.java),
 [`ConfigEntry`](../../common/src/main/java/org/enoch/common/config/ConfigEntry.java),
@@ -84,6 +85,12 @@ The tab groups configuration by module and thread. It can:
 - edit module settings independently using each setting's type-specific editor,
   Save, and Delete actions;
 - move a thread to another module, or delete a thread or an entire module.
+
+The **Overview** tab can import a properties file into the selected worker.
+Without choosing an upload, Import reads the file configured by that instance's
+`properties` field in `config.json`. A chosen local file overrides that default;
+its entries and templates are parsed by the conductor and sent through the
+normal config-set request.
 
 Deleting the built-in module `time` or `conditions` setting restores its
 default; deleting another module `main` entry removes that config entry.

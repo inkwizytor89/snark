@@ -18,16 +18,20 @@ import org.enoch.conductor.settings.ConductorSettings;
 import org.enoch.conductor.startproperties.StartPropertiesRepository;
 import org.enoch.conductor.startproperties.StartPropertyTemplate;
 import org.enoch.common.status.StatusDetails;
+import org.enoch.common.config.ConfigFiles;
 import org.enoch.common.config.ConfigEntry;
 import org.enoch.common.time.Time;
 import org.enoch.conductor.discord.DiscordBotService;
 import org.enoch.conductor.discord.DiscordStatusNotifier;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -778,6 +782,50 @@ public class InstanceController {
         } catch (RuntimeException e) {
             return mapConfigException(e);
         }
+    }
+
+    @PostMapping(value = "/{id}/configs/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> importInstanceConfigs(@PathVariable String id,
+                                                   @RequestPart(value = "file", required = false) MultipartFile file)
+            throws Exception {
+        InstanceProfile profile = profileRepository.findById(id).orElse(null);
+        if (profile == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        Path uploadedFile = null;
+        try {
+            Path source;
+            if (file != null && !file.isEmpty()) {
+                Path instanceDir = profileRepository.resolveInstanceDir(id).toAbsolutePath().normalize();
+                uploadedFile = Files.createTempFile(instanceDir, ".config-import-", ".properties");
+                file.transferTo(uploadedFile);
+                List<ConfigEntry> configs = ConfigFiles.loadFromFile(uploadedFile.toString(), instanceDir);
+                return applyImportedConfigs(id, configs);
+            } else {
+                source = profileRepository.resolvePropertiesPath(profile);
+            }
+
+            List<ConfigEntry> configs = ConfigFiles.loadFromFile(source.toString());
+            return applyImportedConfigs(id, configs);
+        } catch (IOException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    e.getMessage() == null ? "Unable to import configuration file" : e.getMessage()));
+        } catch (RuntimeException e) {
+            return mapConfigException(e);
+        } finally {
+            if (uploadedFile != null) {
+                Files.deleteIfExists(uploadedFile);
+            }
+        }
+    }
+
+    private ResponseEntity<?> applyImportedConfigs(String id, List<ConfigEntry> configs) throws Exception {
+        if (configs.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No configuration entries found in the selected file"));
+        }
+        instanceConfigService.setConfigs(id, configs);
+        return ResponseEntity.ok(Map.of("instanceId", id, "importedCount", configs.size()));
     }
 
     @PostMapping("/{id}/thread-module")

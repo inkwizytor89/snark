@@ -332,6 +332,37 @@ main {
     min-width: 0;
 }
 
+.properties-import-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.properties-import-file {
+    color: #a0a0a0;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.properties-import-feedback {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+.properties-import-feedback.is-error {
+    color: #fca5a5;
+}
+
+.properties-import-feedback.is-success {
+    color: #86efac;
+}
+
+.properties-import-feedback[hidden] {
+    display: none;
+}
+
 .detail-item-wide {
     grid-column: 1 / -1;
 }

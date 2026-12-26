@@ -18,6 +18,7 @@ function initApp() {
     const stoppingRequests = new Set();
     const restartRequests = new Map();
     const stopVersions = new Map();
+    const propertiesImportStates = new Map();
     const coordinatesState = new Map();
     const commandsState = new Map();
     const expressionsState = new Map();
@@ -1041,6 +1042,8 @@ function initApp() {
             : '-';
         const propertiesText = inst.properties ? inst.properties : 'Properties file not found';
         const propertiesClass = inst.properties ? '' : 'detail-value-error';
+        const importState = getPropertiesImportState(inst.id);
+        const selectedFileName = importState.file ? importState.file.name : 'Using configured properties file';
 
         return `
             <div class="detail-grid">
@@ -1060,6 +1063,16 @@ function initApp() {
                 <div class="detail-item">
                     <span class="detail-label">Properties</span>
                     <span class="detail-value ${propertiesClass}">${escapeHtml(propertiesText)}</span>
+                    <div class="properties-import-controls">
+                        <input type="file" accept=".properties" data-properties-file hidden>
+                        <button type="button" class="btn-secondary btn-small" data-properties-action="choose" ${importState.pending ? 'disabled' : ''}>Choose file</button>
+                        <span class="properties-import-file">${escapeHtml(selectedFileName)}</span>
+                        <button type="button" class="btn-primary btn-small" data-properties-action="import" ${importState.pending ? 'disabled' : ''}>
+                            ${importState.pending ? 'Importing...' : 'Import'}
+                        </button>
+                    </div>
+                    <div class="properties-import-feedback ${importState.type === 'error' ? 'is-error' : 'is-success'}"
+                         role="status" ${importState.message ? '' : 'hidden'}>${escapeHtml(importState.message)}</div>
                 </div>
                 <div class="detail-item detail-item-wide">
                     <span class="detail-label">Latest status${navigatorLastUpdate ? ` (${navigatorLastUpdate})` : ''}</span>
@@ -1079,6 +1092,61 @@ function initApp() {
                 </div>
             </div>
         `;
+    }
+
+    function getPropertiesImportState(instanceId) {
+        if (!propertiesImportStates.has(instanceId)) {
+            propertiesImportStates.set(instanceId, { file: null, pending: false, message: '', type: '' });
+        }
+        return propertiesImportStates.get(instanceId);
+    }
+
+    function showPropertiesImportMessage(instanceId, message, type) {
+        const state = getPropertiesImportState(instanceId);
+        if (state.messageTimer) {
+            clearTimeout(state.messageTimer);
+        }
+        state.message = message;
+        state.type = type;
+        state.messageTimer = setTimeout(() => {
+            state.message = '';
+            state.type = '';
+            state.messageTimer = null;
+            if (selectedInstance === instanceId && activeDetailsTab === 'overview') {
+                renderInstanceDetails();
+            }
+        }, 4000);
+    }
+
+    async function importProperties() {
+        const inst = getSelectedInstance();
+        if (!inst) return;
+        const state = getPropertiesImportState(inst.id);
+        if (state.pending) return;
+
+        state.pending = true;
+        renderInstanceDetails();
+        try {
+            const formData = new FormData();
+            if (state.file) {
+                formData.append('file', state.file);
+            } else {
+                formData.append('source', 'configured-properties');
+            }
+            const result = await apiRequestJson(
+                `/api/instances/${encodeURIComponent(inst.id)}/configs/import`,
+                { method: 'POST', body: formData }
+            );
+            state.file = null;
+            showPropertiesImportMessage(inst.id, `Imported ${result.importedCount} configuration entries`, 'success');
+        } catch (error) {
+            showPropertiesImportMessage(inst.id, error.message, 'error');
+        } finally {
+            state.pending = false;
+            if (selectedInstance === inst.id && activeDetailsTab === 'overview') {
+                renderInstanceDetails();
+            }
+        }
     }
 
     function formatStatusTime(timestamp) {
@@ -2638,6 +2706,15 @@ function initApp() {
             putCacheEntry(selectedInstance);
             return;
         }
+        const propertiesAction = e.target.closest('[data-properties-action]');
+        if (propertiesAction) {
+            if (propertiesAction.dataset.propertiesAction === 'choose') {
+                instanceDetails.querySelector('[data-properties-file]')?.click();
+            } else if (propertiesAction.dataset.propertiesAction === 'import') {
+                importProperties();
+            }
+            return;
+        }
         const configAction = e.target.closest('[data-config-action]');
         const coordinatesAction = e.target.closest('[data-coordinates-action]');
         const commandAction = e.target.closest('[data-command-action]');
@@ -2741,6 +2818,15 @@ function initApp() {
     });
 
     instanceDetails.addEventListener('change', (e) => {
+        const propertiesFileInput = e.target.closest('[data-properties-file]');
+        if (propertiesFileInput) {
+            const inst = getSelectedInstance();
+            if (inst) {
+                getPropertiesImportState(inst.id).file = propertiesFileInput.files?.[0] || null;
+                renderInstanceDetails();
+            }
+            return;
+        }
         const select = e.target.closest('[data-command-select]');
         if (!select) {
             return;
