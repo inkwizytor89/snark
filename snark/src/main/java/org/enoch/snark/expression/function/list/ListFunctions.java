@@ -22,6 +22,12 @@ public final class ListFunctions {
     }
 
     public static boolean exist(Object value) {
-        return value != null;
+        if(value == null) {
+            return false;
+        }
+        if(value instanceof List<?> list) {
+            return !list.isEmpty();
+        }
+        return true;
     }
 }
