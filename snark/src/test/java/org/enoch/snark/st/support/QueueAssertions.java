@@ -2,7 +2,9 @@ package org.enoch.snark.st.support;
 
 import org.enoch.common.type.Ship;
 import org.enoch.common.type.UrlComponent;
+import org.enoch.common.type.Technology;
 import org.enoch.snark.action.command.AbstractCommand;
+import org.enoch.snark.action.command.BuildCommand;
 import org.enoch.snark.action.command.FleetSendCommand;
 import org.enoch.snark.action.command.LoadColoniesCommand;
 import org.enoch.snark.action.command.OpenPageCommand;
@@ -41,6 +43,10 @@ public final class QueueAssertions {
         return new OpenPagePattern();
     }
 
+    public static BuildPattern build() {
+        return new BuildPattern();
+    }
+
     public static CommandPattern<LoadColoniesCommand> loadColonies() {
         return new CommandPattern<>(LoadColoniesCommand.class);
     }
@@ -50,15 +56,17 @@ public final class QueueAssertions {
     }
 
     public void containsExactly(CommandPattern<?>... expected) {
+        assertThat(commands.size()).as("command queue size").isEqualTo(expected.length);
         assertThat(commands).as("command queue").satisfiesExactly(expected);
     }
 
     public void containsExactlyInAnyOrder(CommandPattern<?>... expected) {
-        assertThat(commands).as("command queue").hasSize(expected.length);
+        assertThat(commands.size()).as("command queue size").isEqualTo(expected.length);
         try {
             assertThat(commands).as("command queue").satisfiesExactlyInAnyOrder(expected);
         } catch (AssertionError mismatch) {
-            StringBuilder details = new StringBuilder("Command queue did not match in any order:");
+            StringBuilder details = new StringBuilder("Command queue did not match in any order; actual types: ")
+                    .append(commands.stream().map(command -> command.getClass().getSimpleName()).toList());
             for (int i = 0; i < expected.length; i++) {
                 CommandPattern<?> pattern = expected[i];
                 details.append("\nExpected pattern ").append(i + 1).append(" (")
@@ -109,9 +117,36 @@ public final class QueueAssertions {
 
         @Override
         public void accept(AbstractCommand command) {
-            assertThat(command).as("command type").isInstanceOf(type);
+            assertThat(command).as("command").isNotNull();
+            assertThat(command.getClass()).as("command type").isAssignableTo(type);
             T typedCommand = type.cast(command);
             checks.forEach(check -> check.accept(typedCommand));
+        }
+    }
+
+    public static final class BuildPattern extends CommandPattern<BuildCommand> {
+        BuildPattern() {
+            super(BuildCommand.class);
+        }
+
+        public BuildPattern colony(ColonyEntity colony) {
+            Long id = Objects.requireNonNull(Objects.requireNonNull(colony).id, "colony id");
+            check(command -> {
+                assertThat(command.colony).as("build colony").isNotNull();
+                assertThat(command.colony.id).as("build colony id").isEqualTo(id);
+            });
+            return this;
+        }
+
+        public BuildPattern technology(Technology technology, long level) {
+            Objects.requireNonNull(technology);
+            check(command -> {
+                assertThat(command.requirements).as("build requirements").isNotNull();
+                assertThat(command.requirements.request).as("build request").isNotNull();
+                assertThat(command.requirements.request.technology).as("build technology").isEqualTo(technology);
+                assertThat(command.requirements.request.level).as("build level").isEqualTo(level);
+            });
+            return this;
         }
     }
 

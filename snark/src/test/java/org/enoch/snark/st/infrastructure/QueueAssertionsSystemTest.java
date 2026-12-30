@@ -70,13 +70,20 @@ class QueueAssertionsSystemTest {
         assertQueue(List.of(second, first)).containsExactlyInAnyOrder(
                 loadColonies().runType(QueueRunType.MAJOR).hash("load"), updateFleetEvents());
         assertThatThrownBy(() -> assertQueue(List.of(first, second)).containsExactly(loadColonies()))
-                .isInstanceOf(AssertionError.class);
+                .isInstanceOf(AssertionError.class).hasMessageContaining("command queue size")
+                .hasMessageContaining("1").hasMessageContaining("2");
         assertThatThrownBy(() -> assertQueue(List.of(first, second)).containsExactly(
                 updateFleetEvents(), loadColonies()))
-                .isInstanceOf(AssertionError.class).hasMessageContaining("command type");
+                .isInstanceOf(AssertionError.class).hasMessageContaining("command type")
+                .hasMessageContaining("UpdateFleetEventsCommand").hasMessageContaining("LoadColoniesCommand");
         assertThatThrownBy(() -> assertQueue(List.of(first, second)).containsExactlyInAnyOrder(
                 loadColonies().hash("wrong"), updateFleetEvents()))
-                .isInstanceOf(AssertionError.class).hasMessageContaining("command hash");
+                .isInstanceOf(AssertionError.class).hasMessageContaining("command hash")
+                .hasMessageContaining("wrong").hasMessageContaining("load");
+        assertThatThrownBy(() -> assertQueue(List.of(first, second)).containsExactlyInAnyOrder(
+                fleetSend(), updateFleetEvents()))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("FleetSendCommand")
+                .hasMessageContaining("LoadColoniesCommand");
         assertThatThrownBy(() -> assertQueue(List.of(first, second)).containsExactlyInAnyOrder(
                 loadColonies(), loadColonies()))
                 .isInstanceOf(AssertionError.class);

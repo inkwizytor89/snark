@@ -4,6 +4,11 @@ The `build` thread follows a build list on selected planets or moons. It checks
 what can be built next and, when enabled, can arrange resource transport from
 nearby colonies before placing a build order.
 
+The thread refreshes selected colony data on each iteration while retaining
+the build-list progress for colonies that remain selected. Changes to a
+colony's building levels are therefore considered on subsequent iterations;
+colonies no longer selected are removed from the current plan.
+
 ## Configuration
 
 | Key | Purpose |

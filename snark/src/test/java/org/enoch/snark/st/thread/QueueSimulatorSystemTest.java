@@ -268,7 +268,7 @@ class QueueSimulatorSystemTest extends ThreadSystemTest {
     void remembersNonFleetCommandsAndRejectsUnknownCommands() {
         var command = new LoadColoniesCommand();
         core.push(command);
-        consume(1);
+        consume(1, command);
         var snapshot = simulator.getPendingCommands();
         assertThat(snapshot).containsExactly(command);
         assertThatThrownBy(snapshot::clear).isInstanceOf(UnsupportedOperationException.class);
@@ -278,6 +278,24 @@ class QueueSimulatorSystemTest extends ThreadSystemTest {
         assertThat(snapshot).containsExactly(command);
         assertThat(simulator.getPendingCommands()).isEmpty();
         assertThat(simulator.getProcessedCommands()).containsExactly(command);
+    }
+
+    @Test
+    void followingCommandRequiresAcceptanceAfterSimulatedFleetDispatch() {
+        var source = colony("p_1_100_4");
+        var target = colony("p_1_101_4");
+        var fleet = send(source, target.toPlanet(), Mission.TRANSPORT, "explorer:1",
+                new Resources(100, 0, 0));
+        var follow = new LoadColoniesCommand();
+        fleet.setNext(follow);
+        core.push(fleet);
+
+        assertThatThrownBy(() -> consume(2)).isInstanceOf(AssertionError.class)
+                .hasMessageContaining("LoadColoniesCommand");
+        assertThat(simulator.getProcessedCommands()).containsExactly(fleet);
+        assertThat(queued()).containsExactly(follow);
+        consume(1, follow);
+        assertThat(simulator.getProcessedCommands()).containsExactly(fleet, follow);
     }
 
     private ColonyEntity colony(String coordinate) {

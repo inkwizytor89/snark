@@ -61,6 +61,12 @@ with its normal sleep between them. A blocked step or worker exception fails
 the test. Inspect `queued()` before calling `consume(count)`; consumption uses
 the real `QueueSimulatorThread` and fails if an eligible command is unavailable
 or the simulator has reported a problem.
+`consume(count)` also rejects commands whose effects are not simulated. To
+consume one deliberately without applying its effects, pass the exact command
+instance: `consume(1, command)`. The check applies to the command actually
+selected by the queue, not merely to the first item returned by `queued()`;
+delayed and slot-blocked commands retain their normal eligibility rules.
+Explicit acceptance does not simulate browser results or update game state.
 Dispatched fleets remain in transit until `simulator.completeCommand(command)`
 or `simulator.completeAllCommands()` is called; use
 `simulator.getPendingCommands()` to inspect pending commands.
@@ -79,7 +85,8 @@ assertQueue(queued()).containsExactly(
 checks size without requiring an order. Each pattern checks its command type
 and only the explicitly specified fields. `ships` checks the complete fleet
 composition. Use `openPage`, `loadColonies`, and `updateFleetEvents` patterns
-for those command types. Common `runType` and `hash` checks are also available.
+for those command types, and `build().colony(colony).technology(technology, level)`
+for a building command. Common `runType` and `hash` checks are also available.
 
 For multi-step scenarios, reuse the same worker, consume its commands, commit
 the changed state through repositories, and step again. Some workers retain
@@ -101,12 +108,26 @@ Cleanup destroys created workers. `ThreadManager`, `WorkerLifecycle`, and the
 WebSocket client are test substitutes; scheduled jobs are not enabled, startup
 properties are empty, and constructing `Wd` during a test fails. The controlled
 browser result is supplied explicitly rather than contacting a website.
+The test thread also blocks direct `ChromeDriver` construction,
+`WebDriverManager` calls, and `Cleaner` access. Cleanup attempts to destroy
+every tracked worker, close every registered guard, and reset runtime state,
+even when another cleanup action fails; all cleanup failures are reported.
+Alarm and notification sound entry points are guarded on the test thread;
+`recordAlarmEvents()` explicitly substitutes the defense alarm and returns its
+recorded start and stop requests without playing sound.
 
 The current static reset uses test-only reflection for `Navigator`,
-`MessageService`, and `Core`, because those objects do not expose reset APIs.
+`MessageService`, `TechnologyService`, `BuildingCost`, and `Core`, because
+those objects do not expose reset APIs. The reset covers the state used by
+current scenarios, not every singleton in the application.
 Add reset handling and isolation tests when a new scenario uses other mutable
 singletons or background resources. The constructor guard applies to the test
-thread and is not a general network firewall. Tests must not start unmanaged
-threads or use other network/browser APIs; explicitly substitute new external
-boundaries when adding scenarios. H2 tests do not establish PostgreSQL
-compatibility.
+thread and is not a general network firewall. All construction and static guards
+are limited to that thread and are installed after the Spring context starts.
+Tests must not start unmanaged threads or use other network/browser APIs;
+explicitly substitute new external boundaries when adding scenarios.
+`ConsumerThread` catches errors from its browser setup, so its scenarios need a
+controlled browser/session boundary and explicit error assertions rather than
+relying on a guard to fail the test. GUI, arbitrary network and DNS access,
+other WebDriver construction paths, and activity during context startup are not
+globally blocked. H2 tests do not establish PostgreSQL compatibility.

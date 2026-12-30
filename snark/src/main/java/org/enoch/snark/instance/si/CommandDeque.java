@@ -6,6 +6,7 @@ import org.enoch.snark.instance.service.Navigator;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Consumer;
 
 import static org.enoch.snark.action.command.status.ExecutionStatus.NEW;
 
@@ -58,10 +59,17 @@ public class CommandDeque {
     }
 
     public synchronized AbstractCommand pool(){
+        return pool(command -> {});
+    }
+
+    /** Validates the next eligible command before it is removed from the queue. */
+    public synchronized AbstractCommand pool(Consumer<AbstractCommand> beforePoll) {
+        Objects.requireNonNull(beforePoll, "beforePoll");
         releaseWaitingCommands();
         for (QueueRunType type : runTypes) {
             Deque<AbstractCommand> deque = actionsMap.get(type);
             if (canPoll(deque)) {
+                beforePoll.accept(deque.peek());
                 AbstractCommand polled = deque.poll();
                 actualProcessedCommand = polled;
                 return polled;

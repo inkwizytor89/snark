@@ -14,6 +14,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import org.enoch.snark.instance.si.CommandDeque;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -57,8 +58,13 @@ public class QueueSimulatorThread extends AbstractThread {
     }
 
     public synchronized void processNextCommand() {
+        processNextCommand(command -> {});
+    }
+
+    /** Runs the check before removing the next eligible command. */
+    public synchronized void processNextCommand(Consumer<AbstractCommand> beforePoll) {
         registerDequeIfNeeded();
-        AbstractCommand command = commandDeque.pool();
+        AbstractCommand command = commandDeque.pool(beforePoll);
         if (command == null) {
             return;
         }

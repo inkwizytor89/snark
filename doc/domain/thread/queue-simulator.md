@@ -34,6 +34,12 @@ to the simulator instance and are not restored after a restart. Following
 actions are enqueued when a command is processed, not
 when its simulated fleet is completed.
 
+The no-argument `processNextCommand()` retains this behavior. An overload
+accepts a pre-poll check for callers that need to validate the next eligible
+command; if the check throws, that command remains queued and unprocessed.
+The system-test harness uses it to require explicit acceptance of commands
+whose effects are not simulated.
+
 The simulator does not model flight time, fuel consumption, capacity or
 combat. Explicit quantities are subtracted as
 requested, even if a leave constraint is present. `all` respects the

@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.action.command.FleetSendCommand;
 import org.enoch.snark.action.command.SendCommand;
-import org.enoch.snark.common.Util;
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.action.command.BuildCommand;
 import org.enoch.snark.db.entity.PlayerEntity;
@@ -134,7 +133,11 @@ public class BuildThread extends AbstractThread {
             buildingList = configList;
         }
         List<ColonyEntity> planets = getSources(config.getSource());
-        Util.updateMapKeys(colonyMap, planets, null);
+        Map<ColonyEntity, Queue<BuildRequest>> refreshed = new HashMap<>();
+        for (ColonyEntity colony : planets) {
+            refreshed.put(colony, colonyMap.get(colony));
+        }
+        colonyMap = refreshed;
     }
 
     private List<ColonyEntity> getSources(String sourceExpression) {

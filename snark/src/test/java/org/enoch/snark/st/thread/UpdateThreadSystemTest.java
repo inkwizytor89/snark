@@ -65,7 +65,7 @@ class UpdateThreadSystemTest extends ThreadSystemTest {
         var first = queued().getFirst();
         step(worker);
         assertThat(queued()).containsExactly(first);
-        consume(1);
+        consume(1, first);
         assertThat(first.getStatus().getStatus()).isEqualTo(ExecutionStatus.SUCCESS);
         step(worker);
         assertThat(queued()).hasSize(1).doesNotContain(first);
