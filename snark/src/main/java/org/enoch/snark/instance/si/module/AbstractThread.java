@@ -105,19 +105,15 @@ public abstract class AbstractThread extends ExecutorImpl implements ThreadConfi
 
     @Override
     public void run() {
-        onStart();
+        startIterationLifecycle();
         while(isLive) {
             try {
-                if(shouldWaitForDeque() ) {
+                if (!executeIteration()) {
                     SleepUtil.sleep();
                     continue;
                 }
-                limit = NumberUtil.toLong(threadEntity.commandLimit);
-                pause.update(threadEntity.pause); // default "10S"
-                 onStep();
-                 if(container.anyNotProcessed())  limitedPush();
-                 SleepUtil.sleep(pause);
-                cacheProcessingStatus();
+                SleepUtil.sleep(pause);
+                finishIteration();
             } catch (Exception e) {
                 runningProcessor.logChangedStatus("Thread " + threadEntity.name, threadEntity);
                 String message = Objects.toString(e.getMessage(), "");
@@ -134,6 +130,27 @@ public abstract class AbstractThread extends ExecutorImpl implements ThreadConfi
         }
         String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
         System.err.println("Destroy "+threadEntity.name+" ["+time+"]");
+    }
+
+    void startIterationLifecycle() {
+        onStart();
+    }
+
+    boolean executeIteration() {
+        if (shouldWaitForDeque()) {
+            return false;
+        }
+        limit = NumberUtil.toLong(threadEntity.commandLimit);
+        pause.update(threadEntity.pause);
+        onStep();
+        if (container.anyNotProcessed()) {
+            limitedPush();
+        }
+        return true;
+    }
+
+    void finishIteration() {
+        cacheProcessingStatus();
     }
 
     private void cacheProcessingStatus() {

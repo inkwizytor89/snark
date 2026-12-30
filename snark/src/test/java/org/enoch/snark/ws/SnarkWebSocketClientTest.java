@@ -118,6 +118,10 @@ class SnarkWebSocketClientTest {
 
     @Test
     void shouldReportStartingStateInStatusResponse() {
+        ServerStatus status = new ServerStatus(
+                new NavigatorStatus("F:0/1 E:0/0", LocalDateTime.of(2026, 10, 21, 12, 34, 56)),
+                java.util.List.of(), "", "", null);
+        when(core.statusSummary()).thenReturn(status);
         client.publishStartingState();
         CommandMessage incoming = new CommandMessage();
         incoming.setId("status-starting");
@@ -128,6 +132,7 @@ class SnarkWebSocketClientTest {
         CommandMessage response = client.buildStatusResponse(incoming);
 
         assertEquals("starting", ((Map<?, ?>) response.getPayload()).get("state"));
+        assertSame(status, ((Map<?, ?>) response.getPayload()).get("serverStatus"));
     }
 
     @Test

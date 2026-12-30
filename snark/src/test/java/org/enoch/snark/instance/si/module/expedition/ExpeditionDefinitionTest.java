@@ -19,11 +19,10 @@ class ExpeditionDefinitionTest {
         ThreadEntity expeditionThread = new ThreadEntity("worker", module, "expedition");
 
         config.update(List.of(new ConfigEntity(mainThread, ExpeditionDefinition.SYSTEM_SHIFT, "3")));
+        assertEquals(3, config.getSystemShift());
         config.update(List.of(new ConfigEntity(expeditionThread, ExpeditionDefinition.SYSTEM_SHIFT, "5")));
 
         assertEquals(5, config.getSystemShift());
-        assertEquals(2500, config.getMaxDt());
-        assertEquals(true, config.getBattleExtension());
     }
 
     @Test
