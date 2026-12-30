@@ -1,5 +1,6 @@
 package org.enoch.snark.config;
 
+import org.enoch.common.config.ConfigFiles;
 import org.enoch.common.config.ConfigEntry;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.db.entity.ModuleEntity;
@@ -70,7 +71,7 @@ class ConfigFilesTest {
         ConfigEntity config = new ConfigEntity(thread, "ships", "explorer:1");
         Path exportFile = tempDir.resolve("nested").resolve("export.properties");
 
-        ConfigFiles.exportConfiguration(exportFile.toString(),
+        ConfigExporter.exportConfiguration(exportFile.toString(),
                 List.of(module), List.of(thread), List.of(config));
 
         Properties exported = new Properties();

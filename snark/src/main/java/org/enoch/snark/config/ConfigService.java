@@ -4,6 +4,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.enoch.common.config.ConfigFiles;
 import org.enoch.common.config.ConfigEntry;
 import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ModuleDefinition;
@@ -388,7 +389,7 @@ public class ConfigService implements ApplicationRunner {
 
     @Transactional(readOnly = true)
     public void exportConfiguration(String exportPath) throws IOException {
-        ConfigFiles.exportConfiguration(exportPath,
+        ConfigExporter.exportConfiguration(exportPath,
                 moduleRepository.findAll(),
                 threadRepository.findAllWithModule(),
                 configRepository.findAll());

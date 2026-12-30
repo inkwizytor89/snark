@@ -1,6 +1,5 @@
 package org.enoch.snark.config;
 
-import org.enoch.common.config.ConfigEntry;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.db.entity.ModuleEntity;
 import org.enoch.snark.db.entity.ThreadEntity;
@@ -22,13 +21,9 @@ import static org.enoch.common.config.ConfigDefinition.TIME;
 import static org.enoch.common.config.ConfigDefinition.TYPE;
 
 @Slf4j
-public final class ConfigFiles {
+public final class ConfigExporter {
 
-    private ConfigFiles() {
-    }
-
-    public static List<ConfigEntry> loadFromFile(String propertiesPath) throws IOException {
-        return org.enoch.common.config.ConfigFiles.loadFromFile(propertiesPath);
+    private ConfigExporter() {
     }
 
     public static void exportConfiguration(
