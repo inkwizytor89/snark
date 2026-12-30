@@ -1,7 +1,6 @@
 package org.enoch.snark.instance.si.module.queuesimulator;
 
 import lombok.Data;
-import org.enoch.common.config.ConfigDefinition;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.config.ThreadConfig;
@@ -11,7 +10,6 @@ import java.util.List;
 
 @Data
 public class QueueSimulatorDefinition implements ThreadConfig {
-
     public void update(List<ConfigEntity> configs) {
     }
 
@@ -19,7 +17,7 @@ public class QueueSimulatorDefinition implements ThreadConfig {
         return new ThreadDefinition(
                 QueueSimulatorThread.threadType,
                 QueueSimulatorThread.threadType,
-                "Consumes commands locally without browser or network access and records every processed command.",
+                "Simulates supported commands locally without browser or network access.",
                 new ArrayList<>());
     }
 
@@ -29,7 +27,7 @@ public class QueueSimulatorDefinition implements ThreadConfig {
                 thread,
                 QueueSimulatorThread.threadType,
                 threadDefinition().getDescription(),
-                new ArrayList<ConfigDefinition>());
+                new ArrayList<>());
         configured.setModule(module);
         return configured;
     }

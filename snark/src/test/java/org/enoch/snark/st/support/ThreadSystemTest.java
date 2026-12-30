@@ -1,7 +1,6 @@
-package org.enoch.snark.instance.si.module;
+package org.enoch.snark.st.support;
 
 import org.enoch.snark.action.command.AbstractCommand;
-import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.entity.ConfigEntity;
 import org.enoch.snark.db.entity.ModuleEntity;
 import org.enoch.snark.db.entity.ThreadEntity;
@@ -14,6 +13,9 @@ import org.enoch.snark.instance.service.MessageService;
 import org.enoch.snark.instance.service.Navigator;
 import org.enoch.snark.instance.si.Core;
 import org.enoch.snark.instance.si.ThreadManager;
+import org.enoch.snark.instance.si.module.AbstractThread;
+import org.enoch.snark.instance.si.module.ThreadBeanFactory;
+import org.enoch.snark.instance.si.module.ThreadIterationDriver;
 import org.enoch.snark.instance.si.module.queuesimulator.QueueSimulatorThread;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.ws.SnarkWebSocketClient;
@@ -45,26 +47,26 @@ import static org.mockito.Mockito.mockConstruction;
 @ActiveProfiles("system-test")
 @SpringBootTest(classes = SystemTestApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {"properties=", "managerUrl="})
-abstract class ThreadSystemTest {
+public abstract class ThreadSystemTest {
     @MockitoBean ThreadManager threadManager;
     @MockitoBean SnarkWebSocketClient webSocketClient;
     @MockitoBean WorkerLifecycle workerLifecycle;
 
-    @Autowired Flyway flyway;
-    @Autowired ThreadBeanFactory factory;
-    @Autowired ModuleRepository modules;
-    @Autowired ThreadRepository threads;
-    @Autowired ColonyRepository colonies;
-    @Autowired ExpressionCache expressionCache;
-    @Autowired Core core;
-    @Autowired JdbcTemplate jdbc;
+    @Autowired protected Flyway flyway;
+    @Autowired protected ThreadBeanFactory factory;
+    @Autowired protected ModuleRepository modules;
+    @Autowired protected ThreadRepository threads;
+    @Autowired protected ColonyRepository colonies;
+    @Autowired protected ExpressionCache expressionCache;
+    @Autowired protected Core core;
+    @Autowired protected JdbcTemplate jdbc;
 
     private final List<AbstractThread> created = new ArrayList<>();
     private MockedConstruction<Wd> browserGuard;
-    QueueSimulatorThread simulator;
+    protected QueueSimulatorThread simulator;
 
     @BeforeEach
-    void resetEnvironment() {
+    protected void resetEnvironment() {
         assertTrue(flyway.getConfiguration().getDataSource() instanceof org.springframework.jdbc.datasource.DriverManagerDataSource);
         var dataSource = (org.springframework.jdbc.datasource.DriverManagerDataSource) flyway.getConfiguration().getDataSource();
         assertSame(dataSource, jdbc.getDataSource(), "Flyway and cleanup must use the same test datasource");
@@ -93,7 +95,7 @@ abstract class ThreadSystemTest {
     }
 
     @AfterEach
-    void cleanUp() {
+    protected void cleanUp() {
         try {
             created.forEach(factory::destroy);
         } finally {
@@ -124,7 +126,7 @@ abstract class ThreadSystemTest {
         expressionCache.clearAll();
     }
 
-    <T extends AbstractThread> T worker(Class<T> type, String threadType, String limit,
+    protected <T extends AbstractThread> T worker(Class<T> type, String threadType, String limit,
                                         Map<String, String> configs) {
         ModuleEntity module = modules.saveAndFlush(new ModuleEntity("test"));
         ThreadEntity entity = new ThreadEntity(threadType, module, threadType);
@@ -133,37 +135,27 @@ abstract class ThreadSystemTest {
         threads.saveAndFlush(entity);
         T worker = type.cast(factory.create(type, entity));
         created.add(worker);
-        worker.startIterationLifecycle();
+        ThreadIterationDriver.start(worker);
         return worker;
     }
 
-    ColonyEntity colony(int cp, int system, long explorers, long transporters) {
-        ColonyEntity colony = new ColonyEntity();
-        colony.cp = cp;
-        colony.galaxy = 1;
-        colony.system = system;
-        colony.position = 4;
-        colony.explorer = explorers;
-        colony.transporterLarge = transporters;
-        return colonies.saveAndFlush(colony);
+    protected void step(AbstractThread worker) {
+        assertTrue(ThreadIterationDriver.execute(worker), "Worker was blocked by the command deque");
+        ThreadIterationDriver.finish(worker);
     }
 
-    void step(AbstractThread worker) {
-        assertTrue(worker.executeIteration(), "Worker was blocked by the command deque");
-        worker.finishIteration();
-    }
-
-    List<AbstractCommand> queued() {
+    protected List<AbstractCommand> queued() {
         return simulator.getCommandDeque().peek();
     }
 
-    void consume(int count) {
+    protected void consume(int count) {
         assertTrue(count >= 0, "Count must not be negative");
         for (int i = 0; i < count; i++) {
             int before = simulator.getProcessedCommands().size();
             simulator.processNextCommand();
             assertEquals(before + 1, simulator.getProcessedCommands().size(),
                     "No eligible command could be consumed; queue: " + queued());
+            assertTrue(simulator.getProblems().isEmpty(), "Simulation problems: " + simulator.getProblems());
         }
     }
 }

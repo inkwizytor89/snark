@@ -3,9 +3,10 @@
 The system-test harness exercises a single snark worker with real Spring
 services, repositories, Flyway migrations, command buffering, and the local
 queue simulator. It does not start conductor or a browser, contact a game, or
-verify the production WebSocket connection. The simulator marks commands as
-successful and enqueues following actions; it does not execute the game action
-or update the database. Tests must explicitly supply external results.
+verify the production WebSocket connection. The simulator applies supported
+fleet-send effects and enqueues following actions; other commands do not update
+game state. Tests must explicitly supply other external results. See
+[Queue simulator](../domain/thread/queue-simulator.md) for its behavior and limits.
 
 ## Running
 
@@ -22,16 +23,63 @@ tests separately and disable parallel execution.
 
 ## Writing a scenario
 
-System tests are in
-`snark/src/test/java/org/enoch/snark/instance/si/module`. Add a separate
-`*SystemTest` class extending `ThreadSystemTest` for each worker type.
-`colony` and `worker` prepare persisted fixtures and initialize a
-Spring-wired prototype. `step(worker)` executes one iteration without sleeping
+System tests are under `snark/src/test/java/org/enoch/snark/st`:
+`thread` contains a separate `*SystemTest` class for each worker type,
+`infrastructure` tests the shared harness, and `support` contains reusable
+test infrastructure. Add packages alongside `thread` as other system-test
+areas are introduced. Worker tests extend `ThreadSystemTest`.
+
+Name each test after the behavior it verifies and the relevant conditions, not
+just the steps it performs. Keep the test body readable as a scenario: extract
+coherent setup, actions, and assertions into methods named for their purpose.
+Place implementation details inside those methods, while keeping important
+inputs and expected outcomes visible at the appropriate level. Avoid wrappers
+that add no meaning or hide an assertion's essential behavior.
+
+`CoordinateBuilder` creates persisted fixtures and `worker` initializes a
+Spring-wired prototype. For example:
+
+```java
+ColonyEntity moon = new CoordinateBuilder("m_1_2_3", colonies)
+        .ships("explorer:1,transporterLarge:10")
+        .resources("m1000 c500 d300")
+        .buildings(Map.of(Building.moonbase, 2L, Building.sensorPhalanx, 1L))
+        .build();
+```
+
+Ships and resources use the expression formats parsed by `ShipsMap.parse` and
+`Resources.parse`; the builder also accepts those types directly. Buildings
+are supplied as a map of building types to levels, including for a single
+building.
+Coordinates use `p`, `m`, or `d` followed by galaxy, system, and position.
+`build()` assigns an unused test `cp` and persists the entity; the builder also
+accepts a `Planet` instead of a string. Debris coordinates are
+available for special fixtures but do not represent owned colonies in the
+domain. Use `configure` for other entity fields. `step(worker)` executes one iteration without sleeping
 and completes its status update; the production loop performs the same phases
 with its normal sleep between them. A blocked step or worker exception fails
 the test. Inspect `queued()` before calling `consume(count)`; consumption uses
-the real `QueueSimulatorThread` and fails if an eligible command is unavailable.
+the real `QueueSimulatorThread` and fails if an eligible command is unavailable
+or the simulator has reported a problem.
+Dispatched fleets remain in transit until `simulator.completeCommand(command)`
+or `simulator.completeAllCommands()` is called; use
+`simulator.getPendingCommands()` to inspect pending commands.
 Assert the exact command types, values, and absence of unexpected commands.
+
+Use queue patterns to describe expected commands:
+
+```java
+assertQueue(queued()).containsExactly(
+        fleetSend().from(moon).to("p_1_102_16")
+                .mission(Mission.EXPEDITION).ships("explorer:1,transporterLarge:10")
+);
+```
+
+`containsExactly` checks queue size and order; `containsExactlyInAnyOrder`
+checks size without requiring an order. Each pattern checks its command type
+and only the explicitly specified fields. `ships` checks the complete fleet
+composition. Use `openPage`, `loadColonies`, and `updateFleetEvents` patterns
+for those command types. Common `runType` and `hash` checks are also available.
 
 For multi-step scenarios, reuse the same worker, consume its commands, commit
 the changed state through repositories, and step again. Some workers retain

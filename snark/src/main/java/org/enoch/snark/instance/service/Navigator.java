@@ -27,6 +27,7 @@ public class Navigator {
 
     private static Navigator INSTANCE;
 
+    @Getter
     @Setter
     private static int fleetCount = 0;
     @Setter

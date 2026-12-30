@@ -10,6 +10,10 @@ Examples:
 - `m[2:4:7]` — moon
 - `d[2:4:7]` — debris field
 
+`Planet.fromUnderscoreString` also accepts `p_2_4_7`, `m_2_4_7`, and
+`d_2_4_7`, for example when defining test fixtures. It rejects malformed
+coordinates rather than guessing their type.
+
 ## Domain model
 
 Players own planets and moons. Debris is a separate coordinate target and is not owned like a colony.

@@ -1,8 +1,5 @@
-package org.enoch.snark.instance.si.module;
+package org.enoch.snark.st.thread;
 
-import org.enoch.snark.action.command.LoadColoniesCommand;
-import org.enoch.snark.action.command.OpenPageCommand;
-import org.enoch.snark.action.command.UpdateFleetEventsCommand;
 import org.enoch.snark.action.command.status.ExecutionStatus;
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.instance.model.to.EventFleet;
@@ -12,6 +9,8 @@ import org.enoch.snark.instance.service.Navigator;
 import org.enoch.snark.instance.si.QueueRunType;
 import org.enoch.snark.instance.si.module.consumer.gi.types.Mission;
 import org.enoch.snark.instance.si.module.update.UpdateThread;
+import org.enoch.snark.st.support.CoordinateBuilder;
+import org.enoch.snark.st.support.ThreadSystemTest;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -20,18 +19,16 @@ import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
+import static org.enoch.snark.st.support.QueueAssertions.*;
 
 class UpdateThreadSystemTest extends ThreadSystemTest {
     @Test
     void expiredNavigatorQueuesRefreshCommands() {
         UpdateThread worker = worker(UpdateThread.class, "update", "-1", Map.of());
         step(worker);
-        assertThat(queued()).extracting(Object::getClass)
-                .containsExactlyInAnyOrder(LoadColoniesCommand.class, UpdateFleetEventsCommand.class);
-        assertThat(queued()).extracting(command -> command.getRunType())
-                .containsOnly(QueueRunType.MAJOR);
-        assertThat(queued()).extracting(command -> command.hash())
-                .containsExactlyInAnyOrder("update_LoadColoniesCommand", "update_UpdateFleetEventsCommand");
+        assertQueue(queued()).containsExactlyInAnyOrder(
+                loadColonies().runType(QueueRunType.MAJOR).hash("update_LoadColoniesCommand"),
+                updateFleetEvents().runType(QueueRunType.MAJOR).hash("update_UpdateFleetEventsCommand"));
     }
 
     @Test
@@ -44,7 +41,7 @@ class UpdateThreadSystemTest extends ThreadSystemTest {
 
     @Test
     void completedMovementRefreshesAffectedColony() {
-        ColonyEntity colony = colony(12, 100, 0, 0);
+        ColonyEntity colony = new CoordinateBuilder("p_1_100_4", colonies).build();
         EventFleet event = new EventFleet();
         event.originFleet = ColonyType.PLANET;
         event.coordsOrigin = "p[1:100:4]";
@@ -57,10 +54,7 @@ class UpdateThreadSystemTest extends ThreadSystemTest {
         Navigator.getInstance().informAboutEventFleets(List.of(event));
         UpdateThread worker = worker(UpdateThread.class, "update", "-1", Map.of());
         step(worker);
-        assertThat(queued()).singleElement().isInstanceOfSatisfying(OpenPageCommand.class, command -> {
-            assertThat(command.component).isEqualTo(FLEETDISPATCH);
-            assertThat(command.colony.id).isEqualTo(colony.id);
-        });
+        assertQueue(queued()).containsExactly(openPage().component(FLEETDISPATCH).colony(colony));
     }
 
     @Test

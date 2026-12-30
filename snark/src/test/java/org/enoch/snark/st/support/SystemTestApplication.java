@@ -1,4 +1,4 @@
-package org.enoch.snark.instance.si.module;
+package org.enoch.snark.st.support;
 
 import org.enoch.snark.SnarkApplication;
 import org.enoch.snark.db.DataSourceConfig;

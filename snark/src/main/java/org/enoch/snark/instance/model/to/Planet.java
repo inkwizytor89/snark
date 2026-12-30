@@ -8,6 +8,8 @@ import org.enoch.snark.instance.model.types.ColonyType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.enoch.snark.instance.model.types.ColonyType.MOON;
 import static org.enoch.snark.instance.model.types.ColonyType.PLANET;
@@ -15,6 +17,7 @@ import static org.enoch.snark.instance.model.types.ColonyType.PLANET;
 @EqualsAndHashCode
 public class Planet implements Coordinate {
 
+    private static final Pattern FILE_COORDINATE = Pattern.compile("([pmd])_(\\d+)_(\\d+)_(\\d+)");
     public static final Integer GALAXY_INDEX = 1;
     public static final Integer SYSTEM_INDEX = 2;
     public static final Integer POSITION_INDEX = 3;
@@ -58,6 +61,24 @@ public class Planet implements Coordinate {
         else if(SOURCE_STRING.equalsIgnoreCase(input.trim())) return SOURCE_TERM;
         else if(TARGET_STRING.equalsIgnoreCase(input.trim())) return TARGET_TERM;
         return new Planet(input);
+    }
+
+    public static Planet fromUnderscoreString(String input) {
+        Matcher matcher = FILE_COORDINATE.matcher(input == null ? "" : input);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("Invalid coordinate: " + input);
+        }
+        ColonyType type = switch (matcher.group(1)) {
+            case "m" -> MOON;
+            case "d" -> ColonyType.DEBRIS;
+            default -> PLANET;
+        };
+        try {
+            return new Planet(Integer.valueOf(matcher.group(2)), Integer.valueOf(matcher.group(3)),
+                    Integer.valueOf(matcher.group(4)), type);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Invalid coordinate: " + input, exception);
+        }
     }
 
     public static List<Planet> fromString(String code) {

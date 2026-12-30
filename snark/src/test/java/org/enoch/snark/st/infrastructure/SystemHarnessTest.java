@@ -1,4 +1,4 @@
-package org.enoch.snark.instance.si.module;
+package org.enoch.snark.st.infrastructure;
 
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.action.command.FleetSendCommand;
@@ -9,8 +9,12 @@ import org.enoch.snark.action.processor.OpenPageProcessor;
 import org.enoch.snark.action.command.status.ExecutionIssue;
 import org.enoch.snark.action.command.status.ExecutionStatus;
 import org.enoch.snark.instance.service.Navigator;
+import org.enoch.snark.instance.si.module.AbstractThread;
+import org.enoch.snark.instance.si.module.ThreadIterationDriver;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
+import org.enoch.snark.st.support.CoordinateBuilder;
+import org.enoch.snark.st.support.ThreadSystemTest;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -30,7 +34,8 @@ class SystemHarnessTest extends ThreadSystemTest {
     @Test
     @Order(1)
     void leavesCommittedAndRuntimeStateBehind() {
-        colony(1, 100, 1, 10);
+        new CoordinateBuilder("p_1_100_4", colonies)
+                .ships("explorer:1,transporterLarge:10").build();
         Navigator.setExpeditionMax(7);
         core.push(new LoadColoniesCommand());
         consume(1);
@@ -85,7 +90,7 @@ class SystemHarnessTest extends ThreadSystemTest {
 
     @Test
     void processorPersistsControlledBrowserResult() {
-        var stored = colony(12, 100, 0, 0);
+        var stored = new CoordinateBuilder("p_1_100_4", colonies).build();
         var result = colonies.findById(stored.id).orElseThrow();
         result.metal = 1234L;
         Wd driver = mock(Wd.class);
@@ -110,7 +115,7 @@ class SystemHarnessTest extends ThreadSystemTest {
         assertThat(probe.starts).isEqualTo(1);
         assertThat(probe.steps).isEqualTo(2);
         probe.fail = true;
-        assertThatThrownBy(probe::executeIteration)
+        assertThatThrownBy(() -> ThreadIterationDriver.execute(probe))
                 .isInstanceOf(IllegalStateException.class).hasMessage("probe failure");
     }
 
@@ -119,7 +124,7 @@ class SystemHarnessTest extends ThreadSystemTest {
         ProbeThread probe = worker(ProbeThread.class, "probe", "-1", Map.of());
         org.springframework.test.util.ReflectionTestUtils.setField(core, "isDequeReady", false);
         core.push(new LoadColoniesCommand());
-        assertThat(probe.executeIteration()).isFalse();
+        assertThat(ThreadIterationDriver.execute(probe)).isFalse();
         assertThat(probe.steps).isZero();
     }
 
