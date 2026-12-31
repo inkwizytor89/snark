@@ -62,7 +62,7 @@ final class PlaywrightFleetActions implements FleetActions {
     @Override
     public void next() {
         requirePage();
-        game.locator(".planet-header").click();
+        game.locator("#fleet1 .planet-header").click();
         Locator button = game.locator("#continueToFleet2");
         String classes = button.getAttribute("class");
         if ("continue off".equals(classes)) throw new ShipDoNotExists("Can not select ships");

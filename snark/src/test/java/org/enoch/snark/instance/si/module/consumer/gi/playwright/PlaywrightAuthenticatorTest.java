@@ -37,8 +37,8 @@ class PlaywrightAuthenticatorTest {
 
         var order = inOrder(lobby, page);
         order.verify(lobby).resetPages();
-        order.verify(page).navigate(lobbyUrl.toString());
         order.verify(lobby).applyCookies("cached", "127.0.0.1");
+        order.verify(page).navigate(lobbyUrl.toString());
         order.verify(page).navigate(accountsUrl.toString());
         order.verify(lobby).awaitAccountState(lobbyUrl, accountsUrl);
         order.verify(lobby).readToken(lobbyUrl.toString());
@@ -56,8 +56,8 @@ class PlaywrightAuthenticatorTest {
 
         var order = inOrder(lobby, page);
         order.verify(lobby).resetPages();
-        order.verify(page).navigate(lobbyUrl.toString());
         order.verify(lobby).applyCookies("expired", "127.0.0.1");
+        order.verify(page).navigate(lobbyUrl.toString());
         order.verify(page).navigate(accountsUrl.toString());
         order.verify(lobby).awaitAccountState(lobbyUrl, accountsUrl);
         order.verify(lobby).submitCredentials(signInUrl, credentials);

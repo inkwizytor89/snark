@@ -45,7 +45,12 @@ Existing configurations explicitly set to `selenium` must be changed to
 `playwright` or the consumer will fail to start with a configuration error.
 The browser is visible by default; `consumer.headless=true` selects headless
 mode. Existing `consumer.driver` settings are ignored.
-The application does not install browser binaries at session startup.
+In visible mode, Chromium starts maximized and the page viewport follows the
+window size. When the lobby opens the game in a new tab, the consumer waits for
+an open tab at the configured game-server origin, allowing intermediate
+lobby/loading tabs to close during redirects. The lobby consent cookie is
+added before the first lobby navigation and expires after 100 years. The
+application does not install browser binaries at session startup.
 
 `PlaywrightPreviewIT` is an opt-in synthetic browser test. Prepare Maven
 dependencies and matching Chromium beforehand, then run it offline with JDK 23

@@ -8,6 +8,7 @@ import com.microsoft.playwright.Playwright;
 import org.springframework.stereotype.Component;
 import org.enoch.snark.instance.WorkerLifecycle;
 
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -28,8 +29,14 @@ public class PlaywrightSessionFactory {
         Browser browser = null;
         BrowserContext context = null;
         try {
-            browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(headless));
-            context = browser.newContext();
+            BrowserType.LaunchOptions launchOptions = new BrowserType.LaunchOptions().setHeadless(headless);
+            Browser.NewContextOptions contextOptions = new Browser.NewContextOptions();
+            if (!headless) {
+                launchOptions.setArgs(List.of("--start-maximized"));
+                contextOptions.setViewportSize(null);
+            }
+            browser = playwright.chromium().launch(launchOptions);
+            context = browser.newContext(contextOptions);
             Page page = context.newPage();
             return new PlaywrightSession(playwright, browser, context, page);
         } catch (RuntimeException | Error failure) {

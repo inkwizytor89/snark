@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.net.URI;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.BooleanSupplier;
@@ -42,12 +44,13 @@ class PlaywrightLobbyTest {
         assertThat(cookies).hasSize(2);
         assertThat(cookies.get(0).name).isEqualTo(GF_TOKEN_PRODUCTION);
         assertThat(cookies.get(0).value).isEqualTo("synthetic-token");
+        assertThat(cookies.get(0).domain).isEqualTo(".fixture.test");
         assertThat(cookies.get(1).name).isEqualTo(GF_COOKIE_CONSENT);
         assertThat(cookies.get(1).value).isEqualTo(GF_COOKIE_CONSENT_YES);
-        assertThat(cookies).allSatisfy(cookie -> {
-            assertThat(cookie.domain).isEqualTo(".fixture.test");
-            assertThat(cookie.path).isEqualTo("/");
-        });
+        assertThat(cookies.get(1).domain).isEqualTo(GF_COOKIE_DOMAIN);
+        assertThat(cookies).allSatisfy(cookie -> assertThat(cookie.path).isEqualTo("/"));
+        assertThat(cookies.get(1).expires)
+                .isGreaterThan(ZonedDateTime.now(ZoneOffset.UTC).plusYears(99).toEpochSecond());
     }
 
     @Test
@@ -57,8 +60,12 @@ class PlaywrightLobbyTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Cookie>> captor = ArgumentCaptor.forClass(List.class);
         verify(context).addCookies(captor.capture());
-        assertThat(captor.getValue()).singleElement()
-                .satisfies(cookie -> assertThat(cookie.name).isEqualTo(GF_COOKIE_CONSENT));
+        assertThat(captor.getValue()).singleElement().satisfies(cookie -> {
+            assertThat(cookie.name).isEqualTo(GF_COOKIE_CONSENT);
+            assertThat(cookie.domain).isEqualTo(GF_COOKIE_DOMAIN);
+            assertThat(cookie.expires)
+                    .isGreaterThan(ZonedDateTime.now(ZoneOffset.UTC).plusYears(99).toEpochSecond());
+        });
     }
 
     @Test
@@ -125,12 +132,14 @@ class PlaywrightLobbyTest {
     }
 
     @Test
-    void waitsForPopupAndTheExpectedGameOrigin() {
+    void waitsForPopupAndReturnsThePageAtTheExpectedGameOrigin() {
         Locator rows = mock(Locator.class);
         Locator filtered = mock(Locator.class);
         Locator row = mock(Locator.class);
         Locator button = mock(Locator.class);
         Page popup = mock(Page.class);
+        when(popup.isClosed()).thenReturn(false);
+        when(popup.url()).thenReturn("https://game.fixture.test/game?x=1");
         when(lobby.locator("div[role='row']")).thenReturn(rows);
         when(rows.filter(any(Locator.FilterOptions.class))).thenReturn(filtered);
         when(filtered.first()).thenReturn(row);
@@ -140,6 +149,12 @@ class PlaywrightLobbyTest {
                     invocation.<Runnable>getArgument(1).run();
                     return popup;
                 });
+        when(context.pages()).thenReturn(List.of(lobby, popup));
+        doAnswer(invocation -> {
+            assertThat(invocation.<BooleanSupplier>getArgument(0).getAsBoolean()).isTrue();
+            return null;
+        }).when(context).waitForCondition(any(BooleanSupplier.class),
+                any(BrowserContext.WaitForConditionOptions.class));
 
         assertThat(workflow.openServer("Synthetic universe", URI.create("https://game.fixture.test/game")))
                 .isSameAs(popup);
@@ -152,17 +167,10 @@ class PlaywrightLobbyTest {
                 ArgumentCaptor.forClass(Page.WaitForPopupOptions.class);
         verify(lobby).waitForPopup(popupOptions.capture(), any(Runnable.class));
         assertThat(popupOptions.getValue().timeout).isEqualTo(60_000);
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<Predicate<String>> origin = ArgumentCaptor.forClass(Predicate.class);
-        ArgumentCaptor<Page.WaitForURLOptions> urlOptions = ArgumentCaptor.forClass(Page.WaitForURLOptions.class);
-        verify(popup).waitForURL(origin.capture(), urlOptions.capture());
-        assertThat(urlOptions.getValue().timeout).isEqualTo(60_000);
-        assertThat(origin.getValue().test("https://GAME.fixture.test:443/game?x=1")).isTrue();
-        assertThat(origin.getValue().test("https://game.fixture.test.evil/game")).isFalse();
-        assertThat(origin.getValue().test("http://game.fixture.test/game")).isFalse();
-        assertThat(origin.getValue().test("https://game.fixture.test:444/game")).isFalse();
-        assertThat(origin.getValue().test("about:blank")).isFalse();
-        assertThat(origin.getValue().test("bad url")).isFalse();
+        ArgumentCaptor<BrowserContext.WaitForConditionOptions> waitOptions =
+                ArgumentCaptor.forClass(BrowserContext.WaitForConditionOptions.class);
+        verify(context).waitForCondition(any(BooleanSupplier.class), waitOptions.capture());
+        assertThat(waitOptions.getValue().timeout).isEqualTo(60_000);
     }
 
     @Test
@@ -175,30 +183,40 @@ class PlaywrightLobbyTest {
     }
 
     @Test
-    void popupTimeoutSignalsLostWindow() {
+    void popupTimeoutDoesNotReportTheStillOpenLobbyAsLost() {
         stubServerButton();
         TimeoutError timeout = new TimeoutError("no popup");
         when(lobby.waitForPopup(any(Page.WaitForPopupOptions.class), any(Runnable.class)))
                 .thenThrow(timeout);
 
         assertThatThrownBy(() -> workflow.openServer("fixture", URI.create("https://fixture.test")))
-                .isInstanceOf(BrowserWindowUnavailableException.class).hasCause(timeout);
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("The game server browser tab did not open").hasCause(timeout);
     }
 
     @Test
-    void closedPopupIsReportedSeparatelyFromNavigationTimeout() {
+    void waitsForTheGamePageWhenTheIntermediatePopupCloses() {
         stubServerButton();
-        Page popup = mock(Page.class);
-        when(lobby.waitForPopup(any(Page.WaitForPopupOptions.class), any(Runnable.class))).thenReturn(popup);
-        PlaywrightException failure = new TimeoutError("navigation");
-        doThrow(failure).when(popup).waitForURL(any(Predicate.class), any(Page.WaitForURLOptions.class));
-        when(popup.isClosed()).thenReturn(true, false);
+        Page intermediate = mock(Page.class);
+        Page unrelated = mock(Page.class);
+        Page game = mock(Page.class);
+        when(lobby.waitForPopup(any(Page.WaitForPopupOptions.class), any(Runnable.class))).thenReturn(intermediate);
+        when(intermediate.isClosed()).thenReturn(true);
+        when(unrelated.isClosed()).thenReturn(false);
+        when(unrelated.url()).thenReturn("https://fixture.test.evil/game");
+        when(game.isClosed()).thenReturn(false);
+        when(game.url()).thenReturn("https://fixture.test/game");
+        when(context.pages()).thenReturn(List.of(lobby, intermediate, unrelated), List.of(lobby, game));
+        doAnswer(invocation -> {
+            BooleanSupplier ready = invocation.getArgument(0);
+            assertThat(ready.getAsBoolean()).isFalse();
+            assertThat(ready.getAsBoolean()).isTrue();
+            return null;
+        }).when(context).waitForCondition(any(BooleanSupplier.class),
+                any(BrowserContext.WaitForConditionOptions.class));
 
-        assertThatThrownBy(() -> workflow.openServer("fixture", URI.create("https://fixture.test")))
-                .isInstanceOf(BrowserWindowUnavailableException.class).hasCause(failure);
-        assertThatThrownBy(() -> workflow.openServer("fixture", URI.create("https://fixture.test")))
-                .isSameAs(failure);
-        verify(popup).close();
+        assertThat(workflow.openServer("fixture", URI.create("https://fixture.test"))).isSameAs(game);
+        verify(intermediate, never()).close();
     }
 
     @Test

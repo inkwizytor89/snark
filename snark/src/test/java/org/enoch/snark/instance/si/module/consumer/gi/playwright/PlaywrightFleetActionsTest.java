@@ -61,6 +61,21 @@ class PlaywrightFleetActionsTest {
     }
 
     @Test
+    void advancesFromFleetOneUsingItsHeaderOnly() {
+        Locator header = mock(Locator.class);
+        Locator continueButton = mock(Locator.class);
+        when(game.locator("#fleet1 .planet-header")).thenReturn(header);
+        when(game.locator("#continueToFleet2")).thenReturn(continueButton);
+        when(continueButton.getAttribute("class")).thenReturn("continue on");
+
+        fleets.next();
+
+        verify(header).click();
+        verify(continueButton).click();
+        verify(game, never()).locator(".planet-header");
+    }
+
+    @Test
     void fillsResourcesOnceAfterReservingFuel() {
         SendCommand command = mock(SendCommand.class);
         ColonyEntity colony = new ColonyEntity();

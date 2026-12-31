@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 
 class PlaywrightColonyReaderTest {
     private static final String HTML = """
-            <div id="countColonies">1 / 12</div>
+            <div id="countColonies"><p><span>1/12</span> Planety</p></div>
             <div id="planetList">
               <div id="planet-11">
                 <span class="planet-koords">[1:2:3]</span>
@@ -66,8 +66,8 @@ class PlaywrightColonyReaderTest {
     @Test
     void rejectsIncompleteOrInconsistentSnapshots() {
         for (String invalid : List.of(
-                HTML.replace("1 / 12", "2 / 12"),
-                HTML.replace("1 / 12", "0 / 12").replace("planet-11", "other"),
+                HTML.replace("1/12", "2/12"),
+                HTML.replace("1/12", "0/12").replace("planet-11", "other"),
                 HTML.replace("cp=22", "cp=11"),
                 HTML.replace("cp=22", "cp=22&amp;cp=23"),
                 HTML.replace("[1:2:3]", "bad"),
@@ -116,7 +116,7 @@ class PlaywrightColonyReaderTest {
     void readFailureDoesNotAlterStoredColonies() {
         Page page = mock(Page.class);
         when(page.locator(anyString())).thenReturn(mock(Locator.class));
-        when(page.content()).thenReturn(HTML.replace("1 / 12", "2 / 12"));
+        when(page.content()).thenReturn(HTML.replace("1/12", "2/12"));
         BrowserContext context = mock(BrowserContext.class);
         when(page.context()).thenReturn(context);
         PlaywrightSession session = new PlaywrightSession(mock(Playwright.class),

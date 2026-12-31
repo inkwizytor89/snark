@@ -42,6 +42,19 @@ class PlaywrightSessionFactoryTest {
                         ArgumentCaptor.forClass(BrowserType.LaunchOptions.class);
                 verify(chromium).launch(launchOptions.capture());
                 assertThat(launchOptions.getValue().headless).isEqualTo(headless);
+                if (headless) {
+                    assertThat(launchOptions.getValue().args).isNull();
+                } else {
+                    assertThat(launchOptions.getValue().args).containsExactly("--start-maximized");
+                }
+                ArgumentCaptor<Browser.NewContextOptions> contextOptions =
+                        ArgumentCaptor.forClass(Browser.NewContextOptions.class);
+                verify(browser).newContext(contextOptions.capture());
+                if (headless) {
+                    assertThat(contextOptions.getValue().viewportSize).isNull();
+                } else {
+                    assertThat(contextOptions.getValue().viewportSize).isEmpty();
+                }
                 assertThat(session.page()).isSameAs(page);
                 session.close();
                 session.close();
@@ -93,7 +106,8 @@ class PlaywrightSessionFactoryTest {
     void contextCreationFailureClosesBrowserAndPlaywright() {
         when(playwright.chromium()).thenReturn(chromium);
         when(chromium.launch(any())).thenReturn(browser);
-        when(browser.newContext()).thenThrow(new IllegalStateException("context unavailable"));
+        when(browser.newContext(any(Browser.NewContextOptions.class)))
+                .thenThrow(new IllegalStateException("context unavailable"));
         try (var creation = mockStatic(Playwright.class)) {
             creation.when(() -> Playwright.create(any())).thenReturn(playwright);
             assertThatThrownBy(() -> factory.create(false))
@@ -115,7 +129,7 @@ class PlaywrightSessionFactoryTest {
         prepareMocks();
         when(otherPlaywright.chromium()).thenReturn(otherChromium);
         when(otherChromium.launch(any())).thenReturn(otherBrowser);
-        when(otherBrowser.newContext()).thenReturn(otherContext);
+        when(otherBrowser.newContext(any(Browser.NewContextOptions.class))).thenReturn(otherContext);
         when(otherContext.newPage()).thenReturn(otherPage);
         try (var creation = mockStatic(Playwright.class)) {
             creation.when(() -> Playwright.create(any())).thenReturn(playwright, otherPlaywright);
@@ -174,7 +188,7 @@ class PlaywrightSessionFactoryTest {
     private void prepareMocks() {
         when(playwright.chromium()).thenReturn(chromium);
         when(chromium.launch(any())).thenReturn(browser);
-        when(browser.newContext()).thenReturn(context);
+        when(browser.newContext(any(Browser.NewContextOptions.class))).thenReturn(context);
         when(context.newPage()).thenReturn(page);
     }
 }

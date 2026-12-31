@@ -3,18 +3,21 @@ package org.enoch.snark.instance.si.module.consumer.gi.playwright;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.BrowserContext;
-import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.TimeoutError;
 import com.microsoft.playwright.options.Cookie;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserWindowUnavailableException;
 import org.enoch.snark.instance.si.module.consumer.Credentials;
 
 import java.net.URI;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.GF_COOKIE_CONSENT;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.GF_COOKIE_DOMAIN;
 import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.GF_COOKIE_CONSENT_YES;
 import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.GF_TOKEN_PRODUCTION;
 import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.LOGIN_BUTTON;
@@ -45,7 +48,8 @@ final class PlaywrightLobby {
             cookies.add(new Cookie(GF_TOKEN_PRODUCTION, token).setDomain(cookieDomain).setPath("/"));
         }
         cookies.add(new Cookie(GF_COOKIE_CONSENT, GF_COOKIE_CONSENT_YES)
-                .setDomain(cookieDomain).setPath("/"));
+                .setDomain(GF_COOKIE_DOMAIN).setPath("/")
+                .setExpires(ZonedDateTime.now(ZoneOffset.UTC).plusYears(100).toEpochSecond()));
         session.context().addCookies(cookies);
     }
 
@@ -138,32 +142,33 @@ final class PlaywrightLobby {
         Locator row = lobby.locator("div[role='row']")
                 .filter(new Locator.FilterOptions().setHasText(serverName)).first();
         Locator button = row.locator("button");
-        Page popup;
         try {
-            popup = lobby.waitForPopup(new Page.WaitForPopupOptions().setTimeout(TIMEOUT_MILLIS), button::click);
+            lobby.waitForPopup(new Page.WaitForPopupOptions().setTimeout(TIMEOUT_MILLIS), button::click);
         } catch (TimeoutError exception) {
-            throw new BrowserWindowUnavailableException("The game server browser window did not open", exception);
+            throw new IllegalStateException("The game server browser tab did not open", exception);
         }
+        AtomicReference<Page> gamePage = new AtomicReference<>();
         try {
-            popup.waitForURL(url -> isExpectedOrigin(url, expectedServer),
-                    new Page.WaitForURLOptions().setTimeout(TIMEOUT_MILLIS));
-        } catch (PlaywrightException exception) {
-            if (popup.isClosed()) {
-                throw new BrowserWindowUnavailableException("The game server browser window was closed", exception);
-            }
-            try {
-                popup.close();
-            } catch (PlaywrightException closeFailure) {
-                if (exception != closeFailure) {
-                    exception.addSuppressed(closeFailure);
+            session.context().waitForCondition(() -> {
+                for (Page page : session.context().pages()) {
+                    if (!page.isClosed() && isExpectedOrigin(page.url(), expectedServer)) {
+                        gamePage.set(page);
+                        return true;
+                    }
                 }
+                return false;
+            }, new BrowserContext.WaitForConditionOptions().setTimeout(TIMEOUT_MILLIS));
+        } catch (TimeoutError exception) {
+            if (lobby.isClosed()) {
+                throw new BrowserWindowUnavailableException("The lobby browser window was closed", exception);
             }
-            throw exception;
+            throw new IllegalStateException("The game server tab did not reach the expected server", exception);
         }
-        if (popup.isClosed()) {
+        Page result = gamePage.get();
+        if (result == null || result.isClosed()) {
             throw new BrowserWindowUnavailableException("The game server browser window was closed");
         }
-        return popup;
+        return result;
     }
 
     private static void requireHttpOrigin(URI uri) {
@@ -174,6 +179,9 @@ final class PlaywrightLobby {
     }
 
     private static boolean isExpectedOrigin(String value, URI expected) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
         try {
             URI actual = URI.create(value);
             return sameOrigin(actual, expected);

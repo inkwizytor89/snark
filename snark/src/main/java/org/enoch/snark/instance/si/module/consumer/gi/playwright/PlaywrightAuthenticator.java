@@ -66,8 +66,8 @@ final class PlaywrightAuthenticator {
 
     private String authenticateOnce(Credentials credentials) {
         lobby.resetPages();
-        session.page().navigate(lobbyUrl.toString());
         lobby.applyCookies(credentials.token(), cookieDomain);
+        session.page().navigate(lobbyUrl.toString());
         session.page().navigate(accountsUrl.toString());
         if (lobby.awaitAccountState(lobbyUrl, accountsUrl) != PlaywrightLobby.AccountState.ACCOUNTS) {
             lobby.submitCredentials(signInUrl, credentials);

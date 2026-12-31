@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 final class PlaywrightColonyReader implements ColonyReader {
     private static final Pattern PLANET_ID = Pattern.compile("^planet-(\\d+)$");
     private static final Pattern COORDINATES = Pattern.compile("^\\[\\s*(\\d+)\\s*:\\s*(\\d+)\\s*:\\s*(\\d+)\\s*]$");
-    private static final Pattern COLONY_COUNT = Pattern.compile("^\\s*(\\d+)\\s*/\\s*\\d+\\s*$");
+    private static final Pattern COLONY_COUNT = Pattern.compile("^\\s*(\\d+)\\s*/\\s*\\d+(?:\\s+.*)?\\s*$");
     private final PlaywrightSession session;
     private final Page gamePage;
 
