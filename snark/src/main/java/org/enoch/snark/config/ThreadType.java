@@ -2,6 +2,7 @@ package org.enoch.snark.config;
 
 import org.enoch.common.config.ConfigEntry;
 import org.enoch.common.config.ThreadDefinition;
+import org.enoch.snark.instance.si.module.anomaly.AnomalyDefinition;
 import org.enoch.snark.instance.si.module.building.BuildDefinition;
 import org.enoch.snark.instance.si.module.consumer.ConsumerDefinition;
 import org.enoch.snark.instance.si.module.defense.DefenseDefinition;
@@ -25,6 +26,7 @@ public final class ThreadType {
             DefineDefinition.threadDefinition(),
             DefenseDefinition.threadDefinition(),
             ExpeditionDefinition.threadDefinition(),
+            AnomalyDefinition.threadDefinition(),
             BuildDefinition.threadDefinition(),
             SpaceDefinition.threadDefinition(),
             ScanDefinition.threadDefinition(),

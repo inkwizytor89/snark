@@ -1,5 +1,6 @@
 package org.enoch.snark.instance.si.module;
 
+import org.enoch.snark.instance.si.module.anomaly.AnomalyThread;
 import org.enoch.snark.instance.si.module.building.BuildThread;
 import org.enoch.snark.instance.si.module.consumer.ConsumerThread;
 import org.enoch.snark.instance.si.module.defense.DefenseThread;
@@ -27,6 +28,7 @@ public class DatabaseThreadTypeRegistry {
             Map.entry("define", DefineThread.class),
             Map.entry("defense", DefenseThread.class),
             Map.entry("expedition", ExpeditionThread.class),
+            Map.entry("anomaly", AnomalyThread.class),
             Map.entry("build", BuildThread.class),
             Map.entry("space", SpaceThread.class),
             Map.entry("scan", ScanThread.class),
@@ -40,6 +42,7 @@ public class DatabaseThreadTypeRegistry {
             Map.entry("definethread", DefineThread.class),
             Map.entry("defensethread", DefenseThread.class),
             Map.entry("expeditionthread", ExpeditionThread.class),
+            Map.entry("anomalythread", AnomalyThread.class),
             Map.entry("buildthread", BuildThread.class),
             Map.entry("spacethread", SpaceThread.class),
             Map.entry("scanthread", ScanThread.class),
