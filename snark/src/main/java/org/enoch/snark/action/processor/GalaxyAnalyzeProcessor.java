@@ -17,6 +17,8 @@ import org.enoch.snark.db.repository.TargetRepository;
 import org.enoch.snark.instance.model.to.Planet;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.GalaxyGIR;
+import org.enoch.snark.instance.si.module.consumer.gi.GalaxyOperations;
+import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.enoch.snark.instance.si.module.consumer.gi.types.Mission;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -35,15 +37,23 @@ public class GalaxyAnalyzeProcessor{
     private final GalaxyRepository galaxyRepository;
 
     public ExecutionIssue execute(Wd wd, GalaxyAnalyzeCommand command) {
-        GalaxyGIR gir = new GalaxyGIR(wd);
+        return execute(wd.url(), new GalaxyGIR(wd), command, true);
+    }
+
+    public ExecutionIssue execute(GIUrl url, GalaxyOperations gir, GalaxyAnalyzeCommand command) {
+        return execute(url, gir, command, false);
+    }
+
+    private ExecutionIssue execute(GIUrl url, GalaxyOperations gir, GalaxyAnalyzeCommand command,
+                                   boolean removeMissingTargets) {
         Integer galaxy = command.getSystemView().getGalaxy();
         Integer system = command.getSystemView().getSystem();
 
-        ColonyEntity colony = wd.url().openGalaxy(command.getSystemView(), command.getSource());
+        url.openGalaxy(command.getSystemView(), command.getSource());
         List<TargetEntity> fromDB = targetRepository.findByGalaxyAndSystem(galaxy, system);
         gir.updateGalaxy(command.getSystemView(), fromDB);
 
-        removeNotUpdated(fromDB);
+        if (removeMissingTargets) removeNotUpdated(fromDB);
         List<TargetEntity> newTargets = fromDB.stream().filter(targetEntity -> targetEntity.updated != null && targetEntity.id == null).toList();
         addNewTargets(newTargets, command.getSpyPositions(), command.getSpyNew());
 

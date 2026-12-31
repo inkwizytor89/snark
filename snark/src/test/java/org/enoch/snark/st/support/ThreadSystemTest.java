@@ -1,5 +1,6 @@
 package org.enoch.snark.st.support;
 
+import com.microsoft.playwright.Playwright;
 import org.enoch.snark.action.command.AbstractCommand;
 import org.enoch.snark.action.command.FleetSendCommand;
 import org.enoch.snark.db.entity.ConfigEntity;
@@ -75,6 +76,7 @@ public abstract class ThreadSystemTest {
     private MockedConstruction<Wd> browserGuard;
     private MockedConstruction<ChromeDriver> chromeGuard;
     private MockedStatic<WebDriverManager> driverManagerGuard;
+    private MockedStatic<Playwright> playwrightGuard;
     private MockedStatic<Cleaner> cleanerGuard;
     private MockedStatic<AlarmSoundPlayer> alarmGuard;
     private MockedStatic<NotificationSoundPlayer> notificationGuard;
@@ -112,6 +114,9 @@ public abstract class ThreadSystemTest {
         driverManagerGuard = mockStatic(WebDriverManager.class, invocation -> {
             throw new IllegalStateException("WebDriverManager access is forbidden in system tests");
         });
+        playwrightGuard = mockStatic(Playwright.class, invocation -> {
+            throw new IllegalStateException("Playwright access is forbidden in system tests");
+        });
         cleanerGuard = mockStatic(Cleaner.class, invocation -> {
             throw new IllegalStateException("Cleaner access is forbidden in system tests");
         });
@@ -145,12 +150,14 @@ public abstract class ThreadSystemTest {
         if (notificationGuard != null) cleanup.add(notificationGuard::close);
         if (alarmGuard != null) cleanup.add(alarmGuard::close);
         if (cleanerGuard != null) cleanup.add(cleanerGuard::close);
+        if (playwrightGuard != null) cleanup.add(playwrightGuard::close);
         if (driverManagerGuard != null) cleanup.add(driverManagerGuard::close);
         if (chromeGuard != null) cleanup.add(chromeGuard::close);
         if (browserGuard != null) cleanup.add(browserGuard::close);
         notificationGuard = null;
         alarmGuard = null;
         cleanerGuard = null;
+        playwrightGuard = null;
         driverManagerGuard = null;
         chromeGuard = null;
         browserGuard = null;

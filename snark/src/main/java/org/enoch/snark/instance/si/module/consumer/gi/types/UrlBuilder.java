@@ -2,9 +2,6 @@ package org.enoch.snark.instance.si.module.consumer.gi.types;
 
 import org.enoch.common.type.UrlComponent;
 
-import org.enoch.snark.common.HashDecoder;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
-
 import java.util.HashMap;
 
 public class UrlBuilder {
@@ -20,18 +17,18 @@ public class UrlBuilder {
     static final String MISSION_PARAM = "mission";
     static final String SITE_PARAM = "site";
 
-    private final Wd wd;
+    private final String baseUrl;
     private final UrlPage page;
     private UrlComponent component;
     private final HashMap<String,Object> params = new HashMap<>();
 
-    UrlBuilder(Wd wd, UrlPage page) {
-        this.wd = wd;
+    UrlBuilder(String baseUrl, UrlPage page) {
+        this.baseUrl = baseUrl;
         this.page = page;
     }
 
-    UrlBuilder(Wd wd, UrlComponent component) {
-        this.wd = wd;
+    UrlBuilder(String baseUrl, UrlComponent component) {
+        this.baseUrl = baseUrl;
         this.page = UrlPage.INGAME;
         this.component = component;
     }
@@ -42,7 +39,7 @@ public class UrlBuilder {
     }
 
     String get() {
-        StringBuilder builder = new StringBuilder(getLink());
+        StringBuilder builder = new StringBuilder(baseUrl).append("?");
 
         if (page == null) throw new RuntimeException("Missing term to build url");
         builder.append(PAGE_TERM).append(page.name().toLowerCase());
@@ -54,15 +51,6 @@ public class UrlBuilder {
         });
 
         return builder.toString();
-    }
-
-    private String getLink() {
-        String config = wd.getUrl();
-        if(config == null ) {
-            String hash = wd.getHash();
-            config = HashDecoder.parseLink(hash);
-        }
-        return config + "?";
     }
 
 }

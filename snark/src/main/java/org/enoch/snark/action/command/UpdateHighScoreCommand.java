@@ -1,16 +1,15 @@
 package org.enoch.snark.action.command;
 
-import org.enoch.snark.instance.si.module.consumer.gi.HighScoreGIR;
+import org.enoch.snark.instance.si.module.consumer.gi.HighScoreReader;
 
 import java.util.Arrays;
 import java.util.List;
 
 import static org.enoch.snark.db.entity.CacheEntryEntity.HIGH_SCORE;
-import static org.enoch.snark.instance.si.module.consumer.gi.HighScoreGIR.*;
+import static org.enoch.snark.instance.si.module.consumer.gi.HighScoreReader.*;
 
 public class UpdateHighScoreCommand extends AbstractCommand {
 
-    private HighScoreGIR gir = null;//new HighScoreGIR();
     private List<String> areasToCheck;
     private Integer maxPages;
 
@@ -26,16 +25,15 @@ public class UpdateHighScoreCommand extends AbstractCommand {
     }
 
     public List<String> getAreas() {
-        areasToCheck = Arrays.asList(POINTS_AREA, ECONOMY_AREA, FLEET_AREA);
-        return areasToCheck;
+        return List.copyOf(areasToCheck);
     }
 
-//    @Override
     public boolean execute() {
+        throw new UnsupportedOperationException("High score command has no dispatcher");
+    }
 
-        gir.loadHighScore(getAreas(), maxPages);
-
-//        CacheEntryDAO.getInstance().setValue(HIGH_SCORE, LocalDateTime.now().toString());
+    public boolean execute(HighScoreReader reader) {
+        reader.read(getAreas(), maxPages).values().forEach(System.err::println);
         return true;
     }
 

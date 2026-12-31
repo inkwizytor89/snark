@@ -7,15 +7,12 @@ import org.enoch.snark.db.entity.PlayerEntity;
 import org.enoch.snark.instance.service.Navigator;
 import org.enoch.snark.instance.si.Core;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
-import org.enoch.snark.instance.si.module.consumer.gi.TechnologyGIR;
 import org.enoch.snark.instance.service.TechnologyService;
 import org.enoch.snark.instance.model.to.Planet;
 import org.enoch.snark.instance.model.to.SystemView;
 import org.enoch.snark.instance.model.types.ColonyType;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebElement;
-
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,26 +22,32 @@ import static org.enoch.snark.instance.si.module.consumer.gi.types.UrlPage.HIGHS
 
 public class GIUrl {
 
-    private final Wd wd;
+    private static final Pattern FLEET_STATUS_PATTERN =
+            Pattern.compile("\\D+(\\d+)\\D+(\\d+)\\D+(\\d+)\\D+(\\d+)");
+    private final GamePage page;
 
     public GIUrl(Wd wd) {
-        this.wd = wd;
+        this(new SeleniumGamePage(wd));
+    }
+
+    public GIUrl(GamePage page) {
+        this.page = Objects.requireNonNull(page, "page");
     }
 
     private void openUrl(String url) {
-        wd.getWebDriver().get(url);
+        page.navigate(url);
     }
 
     public void openMessages() {
-        openUrl(new UrlBuilder(wd, MESSAGES).get());
+        openUrl(new UrlBuilder(baseUrl(), MESSAGES).get());
     }
 
     public void openHighScore(String site) {
-        openUrl(new UrlBuilder(wd, HIGHSCORE).param(SITE_PARAM, site).get());
+        openUrl(new UrlBuilder(baseUrl(), HIGHSCORE).param(SITE_PARAM, site).get());
     }
 
     public ColonyEntity openSendFleetView(ColonyEntity source, Planet target, Mission mission) {
-        openUrl(new UrlBuilder(wd, FLEETDISPATCH)
+        openUrl(new UrlBuilder(baseUrl(), FLEETDISPATCH)
                 .param(CP_PARAM, source.cp)
                 .param(GALAXY_PARAM, target.galaxy)
                 .param(SYSTEM_PARAM, target.system)
@@ -55,7 +58,7 @@ public class GIUrl {
 
         updateColony(source);
         loadFleetStatus();
-        wd.updateFleet(source);
+        page.updateFleet(source);
         return source;
     }
 
@@ -63,7 +66,7 @@ public class GIUrl {
         if(colony == null) {
             colony = Core.getLastVisited();
         }
-        openUrl(new UrlBuilder(wd, GALAXY)
+        openUrl(new UrlBuilder(baseUrl(), GALAXY)
                 .param(GALAXY_PARAM, systemView.galaxy)
                 .param(SYSTEM_PARAM, systemView.system)
                 .param(CP_PARAM, colony.cp)
@@ -75,10 +78,10 @@ public class GIUrl {
     }
 
     public void openResearch(PlayerEntity mainPlayer) {
-        openUrl(new UrlBuilder(wd, RESEARCH).get());
+        openUrl(new UrlBuilder(baseUrl(), RESEARCH).get());
 
-        wd.updateResearch(mainPlayer);
-        new TechnologyGIR(wd).updateQueue(null, TechnologyService.RESEARCH);
+        page.updateResearch(mainPlayer);
+        page.updateQueue(null, TechnologyService.RESEARCH);
         mainPlayer.updated = LocalDateTime.now();
     }
 
@@ -92,30 +95,30 @@ public class GIUrl {
         }
         if(colony == null)
             System.err.println("yyyyyyyyyy");
-        String url = new UrlBuilder(wd, component).param(CP_PARAM, colony.cp).get();
+        String url = new UrlBuilder(baseUrl(), component).param(CP_PARAM, colony.cp).get();
         openUrl(url);
         if(debug) System.err.println("GET URL: "+url);
         Core.setLastVisited(colony);
 
         updateColony(colony);
         if (SUPPLIES.equals(component)) {
-            wd.updateResourcesProducers(colony);
-            new TechnologyGIR(wd).updateQueue(colony, TechnologyService.BUILDING);
-            new TechnologyGIR(wd).updateQueue(colony, TechnologyService.SHIPYARD);
+            page.updateResourcesProducers(colony);
+            page.updateQueue(colony, TechnologyService.BUILDING);
+            page.updateQueue(colony, TechnologyService.SHIPYARD);
         } else if (FACILITIES.equals(component)) {
-            wd.updateFacilities(colony);
-            new TechnologyGIR(wd).updateQueue(colony, TechnologyService.BUILDING);
+            page.updateFacilities(colony);
+            page.updateQueue(colony, TechnologyService.BUILDING);
         } else if (LFBUILDINGS.equals(component)) {
-            wd.updateLifeform(colony);
-            new TechnologyGIR(wd).updateQueue(colony, TechnologyService.LIFE_FORM_BUILDINGS);
+            page.updateLifeform(colony);
+            page.updateQueue(colony, TechnologyService.LIFE_FORM_BUILDINGS);
         } else if (FLEETDISPATCH.equals(component)) {
             loadFleetStatus();
-            wd.updateFleet(colony);
+            page.updateFleet(colony);
         } else if (SHIPYARD.equals(component)) {
-            wd.updateFleet(colony);
+            page.updateFleet(colony);
         } else if (DEFENSES.equals(component)) {
-            wd.updateDefence(colony);
-            new TechnologyGIR(wd).updateQueue(colony, TechnologyService.SHIPYARD);
+            page.updateDefence(colony);
+            page.updateQueue(colony, TechnologyService.SHIPYARD);
         }
         return colony;
     }
@@ -129,27 +132,38 @@ public class GIUrl {
     }
 
     public void loadFleetStatus() {
-        try {
-            Pattern fleetStatusPattern = Pattern.compile("\\D+(\\d+)\\D+(\\d+)\\D+(\\d+)\\D+(\\d+)");
-            final WebElement slotsLabel = wd.getWebDriver().findElement(By.id("slots"));
-            Matcher m = fleetStatusPattern.matcher(slotsLabel.getText());
-            if (m.find()) {
-                Navigator.setFleetCount(Integer.parseInt(m.group(1)));
-                Navigator.setFleetMax(Integer.parseInt(m.group(2)));
-
-                int expeditionCount = Integer.parseInt(m.group(3));
-                int expeditionMax = Integer.parseInt(m.group(4));
-                Navigator.setExpeditionCount(expeditionCount);
-                Navigator.setExpeditionMax(expeditionMax);
-            }
-        } catch (Exception e) {
-            System.err.println("Can not load slots, maybe temporary planet is removed reloadColonies");
-//            new LoadColoniesCommand().execute();
+        String slots = page.fleetSlots();
+        if (slots == null) {
+            throw new IllegalStateException("Fleet slot counts are missing");
         }
+        Matcher matcher = FLEET_STATUS_PATTERN.matcher(slots);
+        if (!matcher.find()) {
+            throw new IllegalStateException("Fleet slot counts are invalid");
+        }
+        int fleetCount;
+        int fleetMax;
+        int expeditionCount;
+        int expeditionMax;
+        try {
+            fleetCount = Integer.parseInt(matcher.group(1));
+            fleetMax = Integer.parseInt(matcher.group(2));
+            expeditionCount = Integer.parseInt(matcher.group(3));
+            expeditionMax = Integer.parseInt(matcher.group(4));
+        } catch (NumberFormatException exception) {
+            throw new IllegalStateException("Fleet slot counts are outside the supported range", exception);
+        }
+        Navigator.setFleetCount(fleetCount);
+        Navigator.setFleetMax(fleetMax);
+        Navigator.setExpeditionCount(expeditionCount);
+        Navigator.setExpeditionMax(expeditionMax);
     }
 
     private void updateColony(ColonyEntity colony) {
-        wd.updateResources(colony);
+        page.updateResources(colony);
         colony.updated = LocalDateTime.now();
+    }
+
+    private String baseUrl() {
+        return page.baseUrl();
     }
 }

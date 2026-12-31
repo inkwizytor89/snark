@@ -9,6 +9,12 @@ the build-list progress for colonies that remain selected. Changes to a
 colony's building levels are therefore considered on subsequent iterations;
 colonies no longer selected are removed from the current plan.
 
+After a build attempt, the consumer refreshes the queue associated with the
+requested technology. It schedules a page refresh for colony technologies, or
+a research refresh for research, using the observed queue duration when
+available. Browser actions and queue readiness still require validation against
+the game.
+
 ## Configuration
 
 | Key | Purpose |

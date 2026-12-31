@@ -9,12 +9,13 @@ import org.openqa.selenium.WebElement;
 import java.util.ArrayList;
 import java.util.List;
 
-public class BaseGameInfoGIR extends GraphicalInterfaceReader {
+public class BaseGameInfoGIR extends GraphicalInterfaceReader implements ColonyReader {
 
     public BaseGameInfoGIR(Wd wd) {
         super(wd);
     }
 
+    @Override
     public List<ColonyEntity> loadPlanetList() {
         ArrayList<ColonyEntity> colonyEntities = new ArrayList<>();
 

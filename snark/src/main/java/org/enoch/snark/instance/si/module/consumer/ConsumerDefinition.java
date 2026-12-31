@@ -25,6 +25,8 @@ public class ConsumerDefinition implements ThreadConfig {
     public static final String CONFIG = "config";
     public static final String WEBDRIVER_PATH = "driver";
     public static final String SOURCE = "source";
+    public static final String BROWSER_BACKEND = "browser_backend";
+    public static final String HEADLESS = "headless";
 
     private String source;
     private String hash;
@@ -32,6 +34,8 @@ public class ConsumerDefinition implements ThreadConfig {
     private String password;
     private String webdriverPath;
     private String restartDuration;
+    private String browserBackend;
+    private String headless;
 
     public ConsumerDefinition() {
         for (ConfigDefinition config : threadDefinition().getConfigs())
@@ -42,6 +46,8 @@ public class ConsumerDefinition implements ThreadConfig {
                 case PASSWORD -> password = config.getValue();
                 case WEBDRIVER_PATH -> webdriverPath = config.getValue();
                 case RESTART_DURATION -> restartDuration = config.getValue();
+                case BROWSER_BACKEND -> browserBackend = config.getValue();
+                case HEADLESS -> headless = config.getValue();
                 default -> log.warn("Config '{}' was not found in ConsumerDefinition", config.getKey());
             }
     }
@@ -55,6 +61,8 @@ public class ConsumerDefinition implements ThreadConfig {
                 case PASSWORD -> password = config.value;
                 case WEBDRIVER_PATH -> webdriverPath = config.value;
                 case RESTART_DURATION -> restartDuration = config.value;
+                case BROWSER_BACKEND -> browserBackend = config.value;
+                case HEADLESS -> headless = config.value;
                 default -> {
                 }
             }
@@ -75,6 +83,10 @@ public class ConsumerDefinition implements ThreadConfig {
                 "Custom path to the ChromeDriver used by the browser session."));
         configs.add(new ConfigDefinition(RESTART_DURATION, "300S", false,
                 "How long the session stays alive before a restart is triggered."));
+        configs.add(new ConfigDefinition(BROWSER_BACKEND, "selenium", false,
+                "Browser backend: selenium or experimental playwright."));
+        configs.add(new ConfigDefinition(HEADLESS, "false", false,
+                "Run the experimental Playwright browser without a visible window."));
         return new ThreadDefinition(threadType, threadType, "Runs the browser-backed game consumer that processes queued commands and keeps the game session alive.", configs);
     }
 
@@ -90,6 +102,8 @@ public class ConsumerDefinition implements ThreadConfig {
                 case PASSWORD -> password;
                 case WEBDRIVER_PATH -> webdriverPath;
                 case RESTART_DURATION -> restartDuration;
+                case BROWSER_BACKEND -> browserBackend;
+                case HEADLESS -> headless;
                 default -> config.getValue();
             };
             configs.add(new ConfigDefinition(

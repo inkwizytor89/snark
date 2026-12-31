@@ -60,7 +60,7 @@ public class TechnologyService {
 
     public boolean isBlocked(ColonyEntity colony, Technology technology) {
         updateQueueMap(colony);
-        QueueMonitor queueMonitor = queueMap.get(colony).get(findQueueName(technology));
+        QueueMonitor queueMonitor = queueMap.get(colony).get(queueName(technology));
         if(!queueMonitor.isFree()) return true;
         return isTechnologyBlockedFromOtherReasons(colony, technology);
     }
@@ -75,7 +75,7 @@ public class TechnologyService {
         queueMap.get(colony).get(name).update(technology, date);
     }
 
-    private String findQueueName(Technology technology) {
+    public static String queueName(Technology technology) {
         if(technology instanceof Building) return BUILDING;
         if(technology instanceof Research) return RESEARCH;
         if(technology instanceof LFBuilding) return LIFE_FORM_BUILDINGS;
@@ -88,20 +88,21 @@ public class TechnologyService {
     private boolean isTechnologyBlockedFromOtherReasons(ColonyEntity colony, Technology technology) {
         if(technology instanceof Research) {
             return getMonitorsFromAllColonies(BUILDING).stream()
+                    .filter(monitor -> !monitor.isFree())
                     .map(QueueMonitor::getTechnology)
                     .anyMatch(TechnologyUC::isLaboratory);
         }
         if(isLaboratory(technology)) return !queueMap.get(colony).get(RESEARCH).isFree();
 
         if(technology instanceof LFResearch) {
-            Technology buldingTechnology = queueMap.get(colony).get(LIFE_FORM_BUILDINGS).getTechnology();
-            return isLFLaboratory(buldingTechnology);
+            QueueMonitor monitor = queueMap.get(colony).get(LIFE_FORM_BUILDINGS);
+            return !monitor.isFree() && isLFLaboratory(monitor.getTechnology());
         }
         if(isLFLaboratory(technology)) return !queueMap.get(colony).get(LIFE_FORM_RESEARCH).isFree();
 
         if(technology instanceof LFBuilding) {
-            Technology buldingTechnology = queueMap.get(colony).get(BUILDING).getTechnology();
-            return isFactory(buldingTechnology);
+            QueueMonitor monitor = queueMap.get(colony).get(BUILDING);
+            return !monitor.isFree() && isFactory(monitor.getTechnology());
         }
         if(isFactory(technology)) return !queueMap.get(colony).get(LIFE_FORM_BUILDINGS).isFree();
         return false;

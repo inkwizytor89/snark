@@ -21,7 +21,6 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -29,7 +28,7 @@ import static org.enoch.snark.action.command.status.ExecutionIssue.*;
 import static org.enoch.snark.instance.model.to.ShipsMap.ALL_SHIPS;
 import static org.enoch.snark.instance.model.uc.ResourceUC.*;
 
-public class SendFleetGIR extends GraphicalInterfaceReader {
+public class SendFleetGIR extends GraphicalInterfaceReader implements FleetActions {
 
     public SendFleetGIR(Wd wd) {
         super(wd);
@@ -48,6 +47,7 @@ public class SendFleetGIR extends GraphicalInterfaceReader {
             return CAN_NOT_SENT;
         }
         SleepUtil.pause();
+        wd.markActionAttempted("fleet dispatch");
         sendFleet.click();
 
         WebElement errorBox = getIfPresentById("errorBoxDecision");
@@ -154,10 +154,9 @@ public class SendFleetGIR extends GraphicalInterfaceReader {
         SleepUtil.sleep();
     }
 
-    public LocalTime parseDurationSecounds() {
+    public long parseDurationSeconds() {
         final String durationString = wd.findElement("span", "id", "duration", "").getText();
-        //Text '' could not be parsed at index 0 - popular error, shoud wait for not null time
-        return DateUtil.parseDuration(durationString);
+        return FleetDuration.parseSeconds(durationString);
     }
 
     public LocalDateTime parseFleetVisited() {

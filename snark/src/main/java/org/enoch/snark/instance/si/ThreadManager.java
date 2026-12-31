@@ -28,6 +28,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static java.util.Collections.emptyList;
 
@@ -38,6 +39,7 @@ import static java.util.Collections.emptyList;
 public class ThreadManager implements ApplicationRunner {
 
     private static final LocalDateTime EARLIEST_UPDATE = LocalDateTime.MIN;
+    private static final long STOP_TIMEOUT_SECONDS = 5;
 
     private final ThreadRepository threadRepository;
     private final ThreadBeanFactory threadBeanFactory;
@@ -45,6 +47,7 @@ public class ThreadManager implements ApplicationRunner {
     private final ExpressionService expressionService;
     private final Map<String, ManagedThreadRuntime> managedThreads = new ConcurrentHashMap<>();
     private volatile boolean startupPropertiesLoadedComplete;
+    private boolean shuttingDown;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -55,7 +58,7 @@ public class ThreadManager implements ApplicationRunner {
     @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
     @Transactional(readOnly = true)
     public synchronized void synchronizeThreads() {
-        if (!startupPropertiesLoadedComplete) {
+        if (!startupPropertiesLoadedComplete || shuttingDown) {
             return;
         }
 
@@ -144,8 +147,9 @@ public class ThreadManager implements ApplicationRunner {
                 continue;
             }
 
-            stopThread(identity);
-            startThread(identity, threadClass, thread, moduleUpdated, threadUpdated);
+            if (stopThread(identity)) {
+                startThread(identity, threadClass, thread, moduleUpdated, threadUpdated);
+            }
         }
     }
 
@@ -187,37 +191,64 @@ public class ThreadManager implements ApplicationRunner {
             worker.setDaemon(true);
             return worker;
         });
-        executor.submit(thread);
+        executor.submit(() -> {
+            try {
+                thread.run();
+            } catch (RuntimeException | Error failure) {
+                log.error("Database thread {} terminated with an error", identity, failure);
+                throw failure;
+            }
+        });
         managedThreads.put(identity, new ManagedThreadRuntime(thread, executor, moduleUpdated, threadUpdated));
         log.info("Started database thread {}", identity);
     }
 
-    private void stopThread(String identity) {
-        ManagedThreadRuntime managed = managedThreads.remove(identity);
+    private boolean stopThread(String identity) {
+        ManagedThreadRuntime managed = managedThreads.get(identity);
         if (managed == null) {
-            return;
+            return true;
         }
+        managed.thread.destroy();
         managed.executor.shutdownNow();
+        try {
+            if (!managed.executor.awaitTermination(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                log.error("Timed out stopping database thread {}; replacement will not start", identity);
+                return false;
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            log.error("Interrupted while stopping database thread {}; replacement will not start", identity, exception);
+            return false;
+        }
         threadBeanFactory.destroy(managed.thread);
+        managedThreads.remove(identity, managed);
         log.info("Stopped database thread {}", identity);
+        return true;
     }
 
-    public void closeBrowserSessions() {
-        List<ConsumerThread> consumers = managedThreads.values().stream()
-                .map(ManagedThreadRuntime::thread)
-                .filter(ConsumerThread.class::isInstance)
-                .map(ConsumerThread.class::cast)
+    public synchronized void closeBrowserSessions() {
+        shuttingDown = true;
+        List<String> consumers = managedThreads.entrySet().stream()
+                .filter(entry -> entry.getValue().thread() instanceof ConsumerThread)
+                .map(Map.Entry::getKey)
                 .toList();
         System.out.println("[SHUTDOWN][THREAD_MANAGER] Closing browser sessions for "
                 + consumers.size() + " consumer thread(s)");
-        for (ConsumerThread consumer : consumers) {
-            consumer.closeBrowser();
+        boolean allStopped = true;
+        for (String consumer : consumers) {
+            if (!stopThread(consumer)) {
+                allStopped = false;
+            }
+        }
+        if (!allStopped) {
+            throw new IllegalStateException("Some consumer browser sessions did not stop");
         }
         System.out.println("[SHUTDOWN][THREAD_MANAGER] Browser session shutdown requests completed");
     }
 
     @jakarta.annotation.PreDestroy
     public synchronized void shutdown() {
+        shuttingDown = true;
         for (String identity : new HashSet<>(managedThreads.keySet())) {
             stopThread(identity);
         }

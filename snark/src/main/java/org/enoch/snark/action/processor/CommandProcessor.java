@@ -7,6 +7,8 @@ import org.enoch.snark.action.command.*;
 import org.enoch.snark.action.command.status.CommandStatus;
 import org.enoch.snark.action.command.status.ExecutionIssue;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
+import org.enoch.snark.instance.si.module.consumer.gi.BrowserReadSession;
+import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionSession;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -48,5 +50,54 @@ public class CommandProcessor {
         };
 
 //        status.setStatus();
+    }
+
+    @Transactional
+    public ExecutionIssue execute(BrowserReadSession session, AbstractCommand command) {
+        command.getStatus().setStatus(IN_PROGRESS);
+        return switch (command) {
+            case OpenPageCommand open -> openPageProcessor.execute(session.url(), open);
+            case LoadColoniesCommand load -> loadColoniesProcessor.execute(session.colonies(), load);
+            case UpdateResearchCommand research -> updateResearchProcessor.execute(session.url(), research);
+            case UpdateFleetEventsCommand events -> updateFleetEventsProcessor.execute(session.url(), session.eventFleets(), events);
+            case ReadMessageCommand messages -> readMessageProcessor.execute(session.url(), session.messageReader());
+            case BuildCommand build -> {
+                if (!(session instanceof BrowserActionSession actions)) {
+                    throw new UnsupportedOperationException("Build command requires an action-capable browser session");
+                }
+                actions.requireActiveCommand();
+                yield buildProcessor.execute(actions.url(), actions.technologies(), build);
+            }
+            case SendMessageToPlayerCommand message -> {
+                if (!(session instanceof BrowserActionSession actions)) {
+                    throw new UnsupportedOperationException("Message command requires an action-capable browser session");
+                }
+                actions.requireActiveCommand();
+                yield sendMessageToPlayerProcessor.execute(actions.messages(), message);
+            }
+            case SendCommand fleet -> {
+                if (!(session instanceof BrowserActionSession actions)) {
+                    throw new UnsupportedOperationException("Fleet command requires an action-capable browser session");
+                }
+                actions.requireActiveCommand();
+                yield fleetSendProcessor.execute(actions.url(), actions.fleets(), fleet);
+            }
+            case RecallCommand recall -> {
+                if (!(session instanceof BrowserActionSession actions)) {
+                    throw new UnsupportedOperationException("Recall command requires an action-capable browser session");
+                }
+                actions.requireActiveCommand();
+                yield recallProcessor.execute(actions.url(), actions.recalls(), actions.eventFleets(), recall);
+            }
+            case GalaxyAnalyzeCommand galaxy -> {
+                if (!(session instanceof BrowserActionSession actions)) {
+                    throw new UnsupportedOperationException("Galaxy command requires an action-capable browser session");
+                }
+                actions.requireActiveCommand();
+                yield galaxyAnalyzeProcessor.execute(actions.url(), actions.galaxy(), galaxy);
+            }
+            default -> throw new UnsupportedOperationException(
+                    "Command is not implemented for this browser session: " + command.getClass().getSimpleName());
+        };
     }
 }

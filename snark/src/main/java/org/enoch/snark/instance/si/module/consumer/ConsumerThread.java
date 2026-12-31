@@ -1,24 +1,23 @@
 package org.enoch.snark.instance.si.module.consumer;
 
-import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.action.command.*;
 
-import org.enoch.snark.action.command.status.CommandStatus;
-import org.enoch.snark.action.command.status.ExecutionIssue;
 import org.enoch.snark.common.RunningProcessor;
-import org.enoch.snark.common.WaitingThread;
 import org.enoch.common.time.Duration;
 import org.enoch.snark.db.repository.CacheEntryRepository;
 import org.enoch.snark.db.repository.ConfigRepository;
-import org.enoch.snark.instance.model.exception.FleetIsCurrentlyInCombatException;
 import org.enoch.snark.instance.model.to.PlanetData;
 import org.enoch.snark.instance.si.Core;
 import org.enoch.snark.instance.WorkerLifecycle;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.GISession;
+import org.enoch.snark.instance.si.module.consumer.gi.GISessionFactory;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserWindowUnavailableException;
+import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionAttempt;
+import org.enoch.snark.instance.si.module.consumer.gi.playwright.PlaywrightGameSession;
+import org.enoch.snark.instance.si.module.consumer.gi.playwright.PlaywrightSessionFactory;
 import org.enoch.snark.instance.si.CommandDeque;
 import org.enoch.snark.instance.si.module.AbstractThread;
 import org.enoch.snark.action.processor.CommandProcessor;
@@ -27,8 +26,6 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 
-import static org.enoch.snark.action.command.status.ExecutionIssue.*;
-import static org.enoch.snark.action.command.status.ExecutionStatus.*;
 import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.GF_TOKEN_PRODUCTION;
 
 /**
@@ -43,12 +40,17 @@ public class ConsumerThread extends AbstractThread implements Credentials {
     private final CacheEntryRepository cacheEntryRepository;
     private final WorkerLifecycle workerLifecycle;
     private final ConfigRepository configRepository;
+    private final GISessionFactory sessionFactory;
+    private final PlaywrightSessionFactory playwrightFactory;
 
     private CommandDeque commandDeque;
     private final RunningProcessor runningProcessor = new RunningProcessor();
 
     private Wd wd;
     private GISession session;
+    private PlaywrightGameSession playwrightSession;
+    private boolean usePlaywright;
+    private boolean headless;
 
     private Duration restartPause = new Duration("300S");
     private boolean isRunning = true;
@@ -68,14 +70,25 @@ public class ConsumerThread extends AbstractThread implements Credentials {
         config.update(configRepository.findByThread_Module_NameAndThread_Name(
                 threadEntity.module.name, "main"));
         config.update(threadEntity.configs);
+        String backend = config.getBrowserBackend();
+        if ("playwright".equalsIgnoreCase(backend)) usePlaywright = true;
+        else if (!"selenium".equalsIgnoreCase(backend)) {
+            throw new IllegalArgumentException("Invalid consumer browser backend: " + backend);
+        }
+        String headlessValue = config.getHeadless();
+        if (!"true".equalsIgnoreCase(headlessValue) && !"false".equalsIgnoreCase(headlessValue)) {
+            throw new IllegalArgumentException("Invalid consumer headless value: " + headlessValue);
+        }
+        headless = Boolean.parseBoolean(headlessValue);
     }
 
     @Override
     public void onStep() {
         try {
-            startGiSessionIfNeeded();
+            if (usePlaywright) startPlaywrightIfNeeded();
+            else startGiSessionIfNeeded();
             registerDequeIfNeeded();
-            Core.isSomethingAttacking = isSomethingAttacking();
+            Core.isSomethingAttacking = usePlaywright ? playwrightSession.isAttacked() : isSomethingAttacking();
             AbstractCommand pool = commandDeque.pool();
 
             resolve(pool);
@@ -98,9 +111,23 @@ public class ConsumerThread extends AbstractThread implements Credentials {
         }
     }
 
+    private void startPlaywrightIfNeeded() {
+        if (playwrightSession == null) {
+            playwrightSession = playwrightFactory.createGameSession(headless, workerLifecycle);
+        }
+        String cachedToken = token();
+        String currentToken = playwrightSession.connectIfNeeded(this);
+        if (currentToken != null && !currentToken.equals(cachedToken)) {
+            cacheEntryRepository.setValue(GF_TOKEN_PRODUCTION, currentToken);
+        }
+        if (currentToken != null && commandDeque != null) {
+            workerLifecycle.notifyRunning();
+        }
+    }
+
     private void startGiSessionIfNeeded() {
         if(session == null) {
-            session = new GISession(config.getWebdriverPath(), workerLifecycle);
+            session = sessionFactory.create(config.getWebdriverPath(), workerLifecycle);
             wd = session.getWd();
         }
         wd.setHash(config.getHash());
@@ -114,15 +141,27 @@ public class ConsumerThread extends AbstractThread implements Credentials {
     }
 
     private void terminateIfBrowserWindowWasLost(Throwable failure) {
+        if (isStopping()) {
+            return;
+        }
         if (failure instanceof BrowserWindowUnavailableException
                 || (wd != null && !wd.isDriverAlive())
-                || (session != null && !session.isActiveServerWindowAvailable())) {
-            workerLifecycle.terminate("ConsumerThread lost its ChromeDriver browser window");
+                || (session != null && !session.isActiveServerWindowAvailable())
+                || (playwrightSession != null && !playwrightSession.isWindowAvailable())) {
+            workerLifecycle.terminate("ConsumerThread lost its browser window");
         }
     }
 
-    @PreDestroy
-    public void closeBrowser() {
+    @Override
+    protected void onStop() {
+        closeBrowser();
+    }
+
+    private void closeBrowser() {
+        if (playwrightSession != null) {
+            playwrightSession.close();
+            return;
+        }
         System.out.println("[SHUTDOWN][CONSUMER] Closing browser; driver initialized=" + (wd != null));
         if (wd == null) {
             return;
@@ -168,35 +207,12 @@ public class ConsumerThread extends AbstractThread implements Credentials {
 
     private synchronized void resolve(AbstractCommand command) {
         if(command == null) return;
-        command.getStatus().setStatus(IN_PROGRESS);
-        ExecutionIssue executionIssue = OTHER;
-        try {
-            // The consumer thread only pulls from the queue and delegates execution to the processor layer.
-            executionIssue = processor.execute(wd, command);
-            command.getStatus().setIssue(executionIssue);
-            if(NO_ISSUE.equals(executionIssue)) {
-                command.getStatus().setSuccess();
-                if(command.isFollowingAction()) {
-                    new WaitingThread(command.getFollowingAction(), commandDeque).start();
-                }
-            } if (FLEET_IN_COMBAT.equals(executionIssue)) {
-
-            }
-
-        } catch (FleetIsCurrentlyInCombatException e) {
-            command.getStatus().setFailed(FLEET_IN_COMBAT);
-        } catch (Throwable e) {
-            System.err.println(e.getMessage());
-            command.getStatus().setFailed(executionIssue);
-            e.printStackTrace();
+        if (usePlaywright) {
+            CommandExecution.resolve(command, playwrightSession.actions(), processor, commandDeque);
+            return;
         }
-
-        CommandStatus status = command.getStatus();
-        if(!SUCCESS.equals(status.getStatus())) {
-            status.failed();
-            if (status.getFailed() < 2 || (RETRY.equals(status.getIssue()) && status.getFailed() < 4)) commandDeque.pushFailed(command);
-            else status.setStatus(CRASHED);
-        }
+        BrowserActionAttempt attempt = wd.beginCommand();
+        CommandExecution.resolve(command, attempt, () -> processor.execute(wd, command), wd::endCommand, commandDeque);
     }
 
     @Override

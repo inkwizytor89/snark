@@ -21,6 +21,7 @@ public class QueueMonitor {
 
     public void clean() {
         date = LocalDateTime.MIN;
+        technology = null;
     }
 
     public void update(Technology technology, LocalDateTime date) {

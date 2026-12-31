@@ -18,8 +18,12 @@ public class UpdateResearchProcessor {
     private final PlayerRepository playerRepository;
 
     public ExecutionIssue execute(Wd wd, UpdateResearchCommand command) {
+        return execute(new GIUrl(wd), command);
+    }
+
+    public ExecutionIssue execute(GIUrl url, UpdateResearchCommand command) {
         PlayerEntity mainPlayer = playerRepository.mainPlayer();
-        new GIUrl(wd).openResearch(mainPlayer);
+        url.openResearch(mainPlayer);
         return ExecutionIssue.NO_ISSUE;
     }
 

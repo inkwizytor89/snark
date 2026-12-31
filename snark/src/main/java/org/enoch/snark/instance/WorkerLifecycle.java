@@ -45,8 +45,11 @@ public class WorkerLifecycle {
         forcedExit.setDaemon(true);
         forcedExit.start();
 
-        closeBrowserSessions();
-        exitApplication(1);
+        Thread shutdown = new Thread(() -> {
+            closeBrowserSessions();
+            exitApplication(1);
+        }, "snark-shutdown");
+        shutdown.start();
     }
 
     public void stop() {

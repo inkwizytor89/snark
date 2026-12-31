@@ -1,0 +1,11 @@
+package org.enoch.snark.instance.si.module.consumer.gi;
+
+import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
+
+public interface BrowserReadSession {
+    GIUrl url();
+    ColonyReader colonies();
+    EventFleetReader eventFleets();
+    MessageReader messageReader();
+    HighScoreReader highScores();
+}

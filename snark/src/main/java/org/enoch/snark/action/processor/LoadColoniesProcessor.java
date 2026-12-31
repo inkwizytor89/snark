@@ -11,12 +11,14 @@ import org.enoch.snark.db.repository.FleetRepository;
 import org.enoch.snark.expression.ExpressionService;
 import org.enoch.snark.instance.si.Core;
 import org.enoch.snark.instance.si.module.consumer.gi.BaseGameInfoGIR;
+import org.enoch.snark.instance.si.module.consumer.gi.ColonyReader;
 import org.enoch.snark.instance.model.action.DiffLists;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.springframework.context.annotation.Scope;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.enoch.common.type.UrlComponent.DEFENSES;
@@ -35,40 +37,51 @@ public class LoadColoniesProcessor {
     private final ColonyRepository colonyRepository;
     private final FleetRepository fleetRepository;
     private final ExpressionService expressionService;
-    private BaseGameInfoGIR baseGameInfoGIR;
 
     @Transactional
     public ExecutionIssue execute(Wd wd, LoadColoniesCommand command) {
+        return execute(new BaseGameInfoGIR(wd), command);
+    }
+
+    @Transactional
+    public ExecutionIssue execute(ColonyReader reader, LoadColoniesCommand command) {
+        List<ColonyEntity> loaded;
         try {
-            baseGameInfoGIR = new BaseGameInfoGIR(wd);
-            DiffLists<ColonyEntity> diff = new DiffLists<>(colonyRepository.findAll(), baseGameInfoGIR.loadPlanetList());
-
-            diff.added().forEach(colony -> {
-                System.out.println(LoadColoniesProcessor.class.getSimpleName()+" add " + colony);
-                colony.level = colony.formsLevel = 1L;
-                colony.tags = colony.toString();
-                Optional<ColonyEntity> cpmEntity = colonyRepository.findByCp(colony.cpm);
-                cpmEntity.ifPresent(colonyEntity -> colonyEntity.cpm = colony.cp);
-                colonyRepository.save(colony);
-                updateColony(colony);
-                expressionService.invalidateAll();
-            });
-
-            diff.removed().forEach(colony -> {
-                System.out.println(LoadColoniesProcessor.class.getSimpleName()+" remove " + colony);
-                fleetRepository.deleteBySource(colony);
-                colonyRepository.delete(colony);
-                expressionService.invalidateAll();
-            });
-
-            if(Core.getLastVisited() == null) {
-                ColonyEntity last = colonyRepository.findAll(Sort.by("updated")).getFirst();
-                System.err.println("LoadColoniesProcessor setLastVisited="+last);
-                Core.setLastVisited(last);
-            }
-        } catch (Throwable e) {
-            System.err.println(this+" with error "+e.getMessage());
+            loaded = reader.loadPlanetList();
+        } catch (RuntimeException e) {
+            System.err.println(this + " with error " + e.getMessage());
             return ExecutionIssue.OTHER;
+        }
+        DiffLists<ColonyEntity> diff = new DiffLists<>(colonyRepository.findAll(), loaded);
+
+        diff.added().forEach(colony -> {
+            System.out.println(LoadColoniesProcessor.class.getSimpleName()+" add " + colony);
+            colony.level = colony.formsLevel = 1L;
+            colony.tags = colony.toString();
+            Optional<ColonyEntity> cpmEntity = colonyRepository.findByCp(colony.cpm);
+            cpmEntity.ifPresent(colonyEntity -> colonyEntity.cpm = colony.cp);
+            colonyRepository.save(colony);
+            AfterCommit.run(() -> {
+                expressionService.invalidateAll();
+                updateColony(colony);
+            });
+        });
+
+        diff.removed().forEach(colony -> {
+            System.out.println(LoadColoniesProcessor.class.getSimpleName()+" remove " + colony);
+            fleetRepository.deleteBySource(colony);
+            colonyRepository.delete(colony);
+            AfterCommit.run(expressionService::invalidateAll);
+        });
+
+        if(Core.getLastVisited() == null) {
+            ColonyEntity last = colonyRepository.findAll(Sort.by("updated")).getFirst();
+            AfterCommit.run(() -> {
+                if (Core.getLastVisited() == null) {
+                    System.err.println("LoadColoniesProcessor setLastVisited=" + last);
+                    Core.setLastVisited(last);
+                }
+            });
         }
         return ExecutionIssue.NO_ISSUE;
     }

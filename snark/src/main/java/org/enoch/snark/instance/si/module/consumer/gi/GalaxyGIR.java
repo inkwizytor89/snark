@@ -23,7 +23,7 @@ import static org.enoch.snark.instance.model.types.ColonyType.MOON;
 import static org.enoch.snark.instance.model.types.ColonyType.PLANET;
 
 
-public class GalaxyGIR extends GraphicalInterfaceReader {
+public class GalaxyGIR extends GraphicalInterfaceReader implements GalaxyOperations {
 
     public GalaxyGIR(Wd wd) {
         super(wd);
@@ -134,17 +134,7 @@ public class GalaxyGIR extends GraphicalInterfaceReader {
     }
 
     public static String setStatus(String status) {
-        if (status.contains("A")) {
-            return TargetEntity.ADMIN;
-        } else if (status.contains("u")) {
-            return TargetEntity.ABSENCE;
-        } else if (status.contains("i") || status.contains("I")) {
-            return TargetEntity.IN_ACTIVE;
-        } else if (status.contains("s")) {
-            return TargetEntity.WEAK;
-        } else {
-            return TargetEntity.NORMAL;
-        }
+        return GalaxyPlayerStatus.from(status);
     }
 
     public void takeAction(Map<Planet, Boolean> positions, Mission mission) {
@@ -174,6 +164,7 @@ public class GalaxyGIR extends GraphicalInterfaceReader {
     private void spyClick(Map.Entry<Planet, Boolean> entry, WebElement row, String tag) {
         List<WebElement> list = row.findElements(By.className(tag));
         if(!list.isEmpty()) {
+            wd.markActionAttempted("galaxy espionage");
             list.getFirst().click();
             boolean fleetHostile = false;
             for(int i = 0; i<4; i++) {

@@ -1,5 +1,6 @@
 package org.enoch.snark.st.infrastructure;
 
+import com.microsoft.playwright.Playwright;
 import org.enoch.common.config.ThreadDefinition;
 import org.enoch.snark.action.command.FleetSendCommand;
 import org.enoch.snark.action.command.LoadColoniesCommand;
@@ -205,6 +206,8 @@ class SystemHarnessTest extends ThreadSystemTest {
                 .hasStackTraceContaining("ChromeDriver access is forbidden");
         assertThatThrownBy(WebDriverManager::chromedriver)
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("WebDriverManager access");
+        assertThatThrownBy(Playwright::create)
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Playwright access");
         assertThatThrownBy(Cleaner::getInstance)
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("Cleaner access");
     }

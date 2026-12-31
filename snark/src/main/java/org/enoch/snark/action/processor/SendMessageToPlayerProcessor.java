@@ -3,7 +3,9 @@ package org.enoch.snark.action.processor;
 import org.enoch.snark.action.command.SendMessageToPlayerCommand;
 import org.enoch.snark.action.command.status.ExecutionIssue;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
+import org.enoch.snark.instance.si.module.consumer.gi.MessageActions;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -18,8 +20,15 @@ public class SendMessageToPlayerProcessor {
         ((JavascriptExecutor) wd.webDriver).executeScript("window.scrollBy(0,document.body.scrollHeight)");
 
         wd.findElement("textarea", "name", "text").sendKeys(command.message);
-        wd.findElement("a", "class", "btn_blue fright send_new_msg").click();
+        WebElement send = wd.findElement("a", "class", "btn_blue fright send_new_msg");
+        wd.markActionAttempted("send message");
+        send.click();
 
+        return ExecutionIssue.NO_ISSUE;
+    }
+
+    public ExecutionIssue execute(MessageActions actions, SendMessageToPlayerCommand command) {
+        actions.send(command.herf, command.message);
         return ExecutionIssue.NO_ISSUE;
     }
 

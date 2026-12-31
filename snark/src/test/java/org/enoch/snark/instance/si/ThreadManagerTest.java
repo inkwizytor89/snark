@@ -12,13 +12,19 @@ import org.enoch.snark.instance.si.module.AbstractThread;
 import org.enoch.snark.instance.si.module.ThreadBeanFactory;
 import org.enoch.snark.instance.si.module.DatabaseThreadTypeRegistry;
 import org.enoch.snark.instance.si.module.update.UpdateThread;
+import org.enoch.snark.instance.si.module.consumer.ConsumerThread;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class ThreadManagerTest {
@@ -205,6 +211,116 @@ class ThreadManagerTest {
         manager.synchronizeThreads();
 
         verify(threadBeanFactory).destroy(runningInstance);
+    }
+
+    @Test
+    void waitsForWorkerExitBeforeDestroyingBeanAndStartingReplacement() throws Exception {
+        AbstractThread first = mock(AbstractThread.class);
+        AbstractThread second = mock(AbstractThread.class);
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch interrupted = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(threadBeanFactory.create(UpdateThread.class, databaseThread)).thenReturn(first, second);
+        doAnswer(invocation -> {
+            started.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException exception) {
+                interrupted.countDown();
+                while (release.getCount() != 0) {
+                    try {
+                        release.await();
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+            }
+            return null;
+        }).when(first).run();
+
+        var executor = Executors.newSingleThreadExecutor();
+        try {
+            manager.synchronizeThreads();
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            databaseThread.updated = databaseThread.updated.plusSeconds(1);
+            var restart = executor.submit(manager::synchronizeThreads);
+            assertTrue(interrupted.await(5, TimeUnit.SECONDS));
+
+            verify(threadBeanFactory, never()).destroy(first);
+            verify(threadBeanFactory, times(1)).create(UpdateThread.class, databaseThread);
+            assertFalse(restart.isDone());
+
+            release.countDown();
+            restart.get(5, TimeUnit.SECONDS);
+            verify(threadBeanFactory).destroy(first);
+            verify(threadBeanFactory, times(2)).create(UpdateThread.class, databaseThread);
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+            manager.shutdown();
+        }
+    }
+
+    @Test
+    void interruptionDoesNotDestroyRunningBeanOrStartReplacement() throws Exception {
+        AbstractThread first = mock(AbstractThread.class);
+        AbstractThread second = mock(AbstractThread.class);
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch exited = new CountDownLatch(1);
+        when(threadBeanFactory.create(UpdateThread.class, databaseThread)).thenReturn(first, second);
+        doAnswer(invocation -> {
+            started.countDown();
+            try {
+                while (release.getCount() != 0) {
+                    try {
+                        release.await();
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+            } finally {
+                exited.countDown();
+            }
+            return null;
+        }).when(first).run();
+
+        var executor = Executors.newSingleThreadExecutor();
+        try {
+            manager.synchronizeThreads();
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            databaseThread.updated = databaseThread.updated.plusSeconds(1);
+            var restart = executor.submit(() -> {
+                Thread.currentThread().interrupt();
+                manager.synchronizeThreads();
+                return Thread.currentThread().isInterrupted();
+            });
+            assertTrue(restart.get(5, TimeUnit.SECONDS));
+            verify(threadBeanFactory, never()).destroy(first);
+            verify(threadBeanFactory, times(1)).create(UpdateThread.class, databaseThread);
+
+            release.countDown();
+            assertTrue(exited.await(5, TimeUnit.SECONDS));
+            manager.synchronizeThreads();
+            verify(threadBeanFactory).destroy(first);
+            verify(threadBeanFactory, times(2)).create(UpdateThread.class, databaseThread);
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+            manager.shutdown();
+        }
+    }
+
+    @Test
+    void browserShutdownPreventsScheduledConsumerRestart() {
+        ConsumerThread consumer = mock(ConsumerThread.class);
+        databaseThread.type = "consumer";
+        when(threadBeanFactory.create(ConsumerThread.class, databaseThread)).thenReturn(consumer);
+
+        manager.synchronizeThreads();
+        manager.closeBrowserSessions();
+        manager.synchronizeThreads();
+
+        verify(threadBeanFactory).destroy(consumer);
+        verify(threadBeanFactory, times(1)).create(ConsumerThread.class, databaseThread);
     }
 
 }

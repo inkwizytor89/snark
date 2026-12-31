@@ -8,6 +8,23 @@ The conductor applies each profile's `auto-start` schedule at startup, after an 
 
 The consumer opens the configured game server and records the browser window handle for that server. A healthy server session requires both a live ChromeDriver and that specific window to remain available. Closing the game window is a fatal worker condition; snark closes its application context and stops rather than silently creating a replacement browser or continuing with a different tab.
 
+When a managed consumer stops, its owner thread closes the browser in its final cleanup. The thread manager requests a stop and interruption, then waits up to five seconds before destroying the Spring bean. If the thread does not finish, the manager retains its runtime and does not start a replacement for it. A shutdown initiated by the consumer itself is coordinated on a separate thread so it does not wait for its own termination. Browser cleanup errors are logged; a completed thread does not prove that the browser process exited successfully.
+
+The consumer defaults to ChromeDriver; `browser_backend=playwright` selects an
+experimental Playwright path. The Playwright factory creates a separate
+browser context per session and requires
+session access and cleanup on its creating thread. Its startup disables
+automatic browser downloads; a matching Chromium installation must be prepared
+separately before it can be used. Lobby operations submit credentials, manage
+lobby cookies, and capture the server popup while checking its expected origin.
+The experimental
+authentication flow checks the account page and token and retries up to three
+times. It assumes login leaves the sign-in URL; that assumption is not verified
+against the real site. The consumer invokes this flow, reconnects on a lobby
+return and closes the session on its own thread. The integration, page selectors
+and reconnection have only been exercised with mocks, not a real browser; the
+Playwright path is not production-ready.
+
 ## Lobby pause and session restart
 
 When the active game window returns to the lobby, `ConsumerThread` pauses for the configured `restart_duration`, then reopens the lobby and starts a new server session. This pause is local to the consumer thread: the worker process and its WebSocket client remain active, and the worker continues sending status updates. When the worker detects a lobby return, it sends an `event:logged-out` message containing `state: "logged_out"` and a retry timestamp such as `Retry at HH:mm:ss`. The conductor interprets this as a waiting state and must not treat a live process with a registered WebSocket as stopped just because the consumer is waiting in the lobby. The `stopped` state is reserved for a future explicit processing stop, not for this temporary lobby wait.

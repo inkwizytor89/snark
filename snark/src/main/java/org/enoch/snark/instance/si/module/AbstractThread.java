@@ -103,28 +103,55 @@ public abstract class AbstractThread extends ExecutorImpl implements ThreadConfi
 
     protected abstract void onStep();
 
+    protected void onStop() {
+    }
+
     @Override
     public void run() {
-        startIterationLifecycle();
-        while(isLive) {
-            try {
-                if (!executeIteration()) {
-                    SleepUtil.sleep();
-                    continue;
+        Throwable failure = null;
+        try {
+            startIterationLifecycle();
+            while(isLive) {
+                try {
+                    if (!executeIteration()) {
+                        if (isLive) {
+                            SleepUtil.sleep();
+                        }
+                        continue;
+                    }
+                    if (!isLive) {
+                        break;
+                    }
+                    SleepUtil.sleep(pause);
+                    if (isLive) {
+                        finishIteration();
+                    }
+                } catch (Exception e) {
+                    runningProcessor.logChangedStatus("Thread " + threadEntity.name, threadEntity);
+                    String message = Objects.toString(e.getMessage(), "");
+                    if (!notification.containsKey(message)) {
+                        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                        StringWriter stackTrace = new StringWriter();
+                        e.printStackTrace(new PrintWriter(stackTrace));
+                        String details = "Thread " + threadEntity.name + " [" + time + "]" +
+                                System.lineSeparator() + stackTrace;
+                        notification.put(message, details);
+                        log.warn(notification.get(message));
+                    }
                 }
-                SleepUtil.sleep(pause);
-                finishIteration();
-            } catch (Exception e) {
-                runningProcessor.logChangedStatus("Thread " + threadEntity.name, threadEntity);
-                String message = Objects.toString(e.getMessage(), "");
-                if (!notification.containsKey(message)) {
-                    String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-                    StringWriter stackTrace = new StringWriter();
-                    e.printStackTrace(new PrintWriter(stackTrace));
-                    String details = "Thread " + threadEntity.name + " [" + time + "]" +
-                            System.lineSeparator() + stackTrace;
-                    notification.put(message, details);
-                    log.warn(notification.get(message));
+            }
+        } catch (RuntimeException | Error exception) {
+            failure = exception;
+            throw exception;
+        } finally {
+            try {
+                onStop();
+            } catch (RuntimeException | Error stopFailure) {
+                if (failure == null) {
+                    throw stopFailure;
+                }
+                if (failure != stopFailure) {
+                    failure.addSuppressed(stopFailure);
                 }
             }
         }
@@ -143,7 +170,7 @@ public abstract class AbstractThread extends ExecutorImpl implements ThreadConfi
         limit = NumberUtil.toLong(threadEntity.commandLimit);
         pause.update(threadEntity.pause);
         onStep();
-        if (container.anyNotProcessed()) {
+        if (isLive && container.anyNotProcessed()) {
             limitedPush();
         }
         return true;
@@ -190,6 +217,10 @@ public abstract class AbstractThread extends ExecutorImpl implements ThreadConfi
 
     public void destroy() {
         isLive = false;
+    }
+
+    protected boolean isStopping() {
+        return !isLive;
     }
 
     public ThreadDefinition threadDefinition() {

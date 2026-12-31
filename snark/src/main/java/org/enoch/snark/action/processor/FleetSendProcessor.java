@@ -27,6 +27,8 @@ import org.enoch.snark.instance.service.ShipService;
 import org.enoch.snark.instance.si.Core;
 import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.SendFleetGIR;
+import org.enoch.snark.instance.si.module.consumer.gi.FleetActions;
+import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -63,8 +65,11 @@ public class FleetSendProcessor {
     private final Core core;
 
     public ExecutionIssue execute(Wd wd, SendCommand command) {
-        SendFleetGIR gir = new SendFleetGIR(wd);
-        openSendFleetView(wd, command);
+        return execute(wd.url(), new SendFleetGIR(wd), command);
+    }
+
+    public ExecutionIssue execute(GIUrl url, FleetActions gir, SendCommand command) {
+        openSendFleetView(url, command);
         if(!isValidated(command)) {
             command.getStatus().setSuccess();
             command.getStatus().setIssue(CONDITION_WONT_FIT);
@@ -85,12 +90,32 @@ public class FleetSendProcessor {
         FleetEntity fleet = new FleetEntity(command);
         fleet.setShips(ALL_SHIPS.equals(takenShipMap) ? command.getSource().getShipsMap() : takenShipMap);
 
-        long durationSeconds = gir.parseDurationSecounds().toSecondOfDay() + TIME_BUFFER;
+        long durationSeconds = Math.addExact(gir.parseDurationSeconds(), TIME_BUFFER);
+        long returnDelaySeconds = Math.multiplyExact(durationSeconds, 2);
         fleet.start = LocalDateTime.now();
         fleet.visited = gir.parseFleetVisited();
         fleet.back = gir.parseFleetBack();
 
         ExecutionIssue executionIssue = gir.sendFleet(fleet);
+        if (!NO_ISSUE.equals(executionIssue)) {
+            if (TO_WEAK_PLAYER.equals(executionIssue)) {
+                TargetEntity target = targetRepository.byPlanet(command.getTarget().getPlanet());
+                if (target != null) {
+                    PlayerEntity player = target.player;
+                    player.type = TargetEntity.WEAK;
+                    playerRepository.save(player);
+                } else {
+                    url.openGalaxy(new SystemView(command.getTarget().getPlanet()), null);
+                }
+            }
+            if (CAN_NOT_SENT.equals(executionIssue)) {
+                System.err.println("Can not send fleet " + command);
+                clearNext(command);
+            }
+            command.getStatus().setFailed(executionIssue);
+            return executionIssue;
+        }
+
         fleetRepository.save(fleet);
         Navigator.getInstance().add(fleet);
 
@@ -117,42 +142,16 @@ public class FleetSendProcessor {
         }
 
         updateDelayForAction(command, DELAY_TO_FLEET_THERE, durationSeconds);
-        updateDelayForAction(command, DELAY_TO_FLEET_BACK, durationSeconds * 2);
-        reloadColony(wd, command);
+        updateDelayForAction(command, DELAY_TO_FLEET_BACK, returnDelaySeconds);
+        reloadColony(url, command);
 
-        if (NO_ISSUE.equals(executionIssue)) {
-            command.getStatus().setSuccess();
-        } else if (TO_WEAK_PLAYER.equals(executionIssue)) {
-            TargetEntity target = targetRepository.byPlanet(command.getTarget().getPlanet());
-            if (target != null) {
-                PlayerEntity player = target.player;
-                player.type = TargetEntity.WEAK;
-                playerRepository.save(player);
-            } else
-                wd.url().openGalaxy(new SystemView(command.getTarget().getPlanet()), null);
-            command.getStatus().setFailed(executionIssue);
-        } else if (CAN_NOT_SENT.equals(executionIssue)) {
-//            Planet target = new Planet(fleet.targetGalaxy, fleet.targetSystem, fleet.targetPosition);
-            System.err.println("Can not send fleet " + command);
-//            gi.url().openGalaxy(new SystemView(fleet.targetGalaxy, fleet.targetSystem), null);
-//            instance.removePlanet(new Planet(fleet.getCoordinate()));
-            if (fleet.code != null) fleet.code = -fleet.code;
-            clearNext(command);
-            command.getStatus().setFailed(executionIssue);
-            return CAN_NOT_SENT;
-        } else if (TO_WEAK_PLAYER.equals(executionIssue)) {
-            clearNext(command);
-            if (fleet.code != null) fleet.code = -fleet.code;
-            command.getStatus().setFailed(executionIssue);
-        } else {
-            command.getStatus().setFailed(executionIssue);
-        }
+        command.getStatus().setSuccess();
         return NO_ISSUE;
     }
 
     @Transactional
-    private void openSendFleetView(Wd wd, SendCommand command) {
-        ColonyEntity colony = wd.url().openSendFleetView(command.getSource(), command.getTarget().getPlanet(), command.getMission());
+    private void openSendFleetView(GIUrl url, SendCommand command) {
+        ColonyEntity colony = url.openSendFleetView(command.getSource(), command.getTarget().getPlanet(), command.getMission());
         colonyRepository.save(colony);
     }
 
@@ -183,10 +182,10 @@ public class FleetSendProcessor {
     }
 
     @Transactional
-    private void reloadColony(Wd wd, SendCommand command) {
+    private void reloadColony(GIUrl url, SendCommand command) {
         SleepUtil.pause();
         try {
-            ColonyEntity colony = wd.url().openComponent(FLEETDISPATCH, command.getSource());
+            ColonyEntity colony = url.openComponent(FLEETDISPATCH, command.getSource());
             colonyRepository.save(colony);
         } catch (FleetIsCurrentlyInCombatException e) {
             core.push(new OpenPageCommand(FLEETDISPATCH, command.getSource()));
