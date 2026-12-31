@@ -92,7 +92,7 @@ For multi-step scenarios, reuse the same worker, consume its commands, commit
 the changed state through repositories, and step again. Some workers retain
 buffered command state and may require another iteration before producing
 fresh work. A test may use `JdbcTemplate` or SQL fixtures for larger setups.
-The browser-boundary test demonstrates passing a controlled `Wd`/`GIUrl`
+The browser-boundary test demonstrates passing a controlled `GIUrl`
 result to a real processor; it is separate from simulator consumption.
 
 ## Isolation and limitations
@@ -106,10 +106,9 @@ tables with referential integrity temporarily disabled, preserves Flyway history
 state used by the current scenarios, and registers a new simulator queue.
 Cleanup destroys created workers. `ThreadManager`, `WorkerLifecycle`, and the
 WebSocket client are test substitutes; scheduled jobs are not enabled, startup
-properties are empty, and constructing `Wd` during a test fails. The controlled
+properties are empty, and constructing Playwright during a test fails. The controlled
 browser result is supplied explicitly rather than contacting a website.
-The test thread also blocks direct `ChromeDriver` construction,
-`WebDriverManager` calls, and `Cleaner` access. Cleanup attempts to destroy
+The test thread also blocks `Cleaner` access. Cleanup attempts to destroy
 every tracked worker, close every registered guard, and reset runtime state,
 even when another cleanup action fails; all cleanup failures are reported.
 Alarm and notification sound entry points are guarded on the test thread;
@@ -129,5 +128,5 @@ explicitly substitute new external boundaries when adding scenarios.
 `ConsumerThread` catches errors from its browser setup, so its scenarios need a
 controlled browser/session boundary and explicit error assertions rather than
 relying on a guard to fail the test. GUI, arbitrary network and DNS access,
-other WebDriver construction paths, and activity during context startup are not
+other browser construction paths, and activity during context startup are not
 globally blocked. H2 tests do not establish PostgreSQL compatibility.

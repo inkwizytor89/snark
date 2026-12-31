@@ -23,7 +23,7 @@ class ConsumerDefinitionTest {
         );
         List<ConfigEntity> threadConfigs = List.of(
                 new ConfigEntity(thread, ConsumerDefinition.LOGIN, "player"),
-                new ConfigEntity(thread, ConsumerDefinition.WEBDRIVER_PATH, "driver.exe"),
+                new ConfigEntity(thread, "driver", "driver.exe"),
                 new ConfigEntity(thread, "source", "#all_moons()")
         );
 
@@ -31,7 +31,6 @@ class ConsumerDefinitionTest {
         config.update(threadConfigs);
 
         assertEquals("player", config.getLogin());
-        assertEquals("driver.exe", config.getWebdriverPath());
         assertEquals("600S", config.getRestartDuration());
         assertEquals("#all_moons()", config.getSource());
     }
@@ -40,5 +39,18 @@ class ConsumerDefinitionTest {
     void defaultsSourceToNoCoordinates() {
         assertEquals(org.enoch.snark.instance.service.CoordinateExpressionService.NONE,
                 new ConsumerDefinition().getSource());
+    }
+
+    @Test
+    void defaultsToPlaywright() {
+        assertEquals("playwright", new ConsumerDefinition().getBrowserBackend());
+    }
+
+    @Test
+    void respectsExplicitLegacyBackend() {
+        ConsumerDefinition config = new ConsumerDefinition();
+        ThreadEntity thread = new ThreadEntity("consumer", new ModuleEntity("global"), "consumer");
+        config.update(List.of(new ConfigEntity(thread, ConsumerDefinition.BROWSER_BACKEND, "selenium")));
+        assertEquals("selenium", config.getBrowserBackend());
     }
 }

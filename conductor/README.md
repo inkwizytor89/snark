@@ -13,7 +13,7 @@ Conductor is an application for managing multiple instances from different accou
 
 ## Requirements
 
-- Java 21+
+- Java 23
 - Maven 3.6+
 
 ## Building the Project

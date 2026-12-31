@@ -20,8 +20,7 @@ import org.enoch.snark.instance.service.ConditionChecker;
 import org.enoch.snark.instance.service.Navigator;
 import org.enoch.snark.instance.service.ShipService;
 import org.enoch.snark.instance.si.Core;
-import org.enoch.snark.instance.si.module.consumer.gi.SendFleetGIR;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
+import org.enoch.snark.instance.si.module.consumer.gi.FleetActions;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.junit.jupiter.api.Test;
 
@@ -47,9 +46,8 @@ class FleetSendProcessorOutcomeTest {
         FleetSendProcessor processor = new FleetSendProcessor(mock(ConditionChecker.class),
                 mock(TargetRepository.class), mock(PlayerRepository.class), fleets,
                 colonies, mock(ShipService.class), mock(Core.class));
-        Wd wd = mock(Wd.class);
         GIUrl url = mock(GIUrl.class);
-        when(wd.url()).thenReturn(url);
+        FleetActions reader = mock(FleetActions.class);
         ColonyEntity source = new ColonyEntity();
         source.galaxy = 1;
         source.system = 1;
@@ -74,18 +72,16 @@ class FleetSendProcessorOutcomeTest {
         ShipsMap selected = ShipsMap.createSingle(espionageProbe, 1L);
         Navigator navigator = mock(Navigator.class);
 
+        when(reader.selectShips(any())).thenReturn(selected);
+        when(reader.parseDurationSeconds()).thenReturn(93_600L);
+        when(reader.parseFleetVisited()).thenReturn(LocalDateTime.now().plusMinutes(1));
+        when(reader.parseFleetBack()).thenReturn(LocalDateTime.now().plusMinutes(2));
+        when(reader.sendFleet(any())).thenReturn(NO_ISSUE);
         try (var navigators = mockStatic(Navigator.class);
-             var sleep = mockStatic(SleepUtil.class);
-             var readers = mockConstruction(SendFleetGIR.class, (reader, context) -> {
-                 when(reader.selectShips(any())).thenReturn(selected);
-                 when(reader.parseDurationSeconds()).thenReturn(93_600L);
-                 when(reader.parseFleetVisited()).thenReturn(LocalDateTime.now().plusMinutes(1));
-                 when(reader.parseFleetBack()).thenReturn(LocalDateTime.now().plusMinutes(2));
-                 when(reader.sendFleet(any())).thenReturn(NO_ISSUE);
-             })) {
+             var sleep = mockStatic(SleepUtil.class)) {
             navigators.when(Navigator::getInstance).thenReturn(navigator);
 
-            assertThat(processor.execute(wd, command)).isEqualTo(NO_ISSUE);
+            assertThat(processor.execute(url, reader, command)).isEqualTo(NO_ISSUE);
             assertThat(status.getStatus()).isEqualTo(SUCCESS);
             verify(fleets).save(any());
             verify(navigator).add(any(org.enoch.snark.db.entity.FleetEntity.class));
@@ -105,9 +101,8 @@ class FleetSendProcessorOutcomeTest {
             ColonyRepository colonies = mock(ColonyRepository.class);
             FleetSendProcessor processor = new FleetSendProcessor(mock(ConditionChecker.class), targets,
                     players, fleets, colonies, mock(ShipService.class), mock(Core.class));
-            Wd wd = mock(Wd.class);
             GIUrl url = mock(GIUrl.class);
-            when(wd.url()).thenReturn(url);
+            FleetActions reader = mock(FleetActions.class);
             ColonyEntity source = new ColonyEntity();
             source.galaxy = 1;
             source.system = 1;
@@ -130,17 +125,15 @@ class FleetSendProcessorOutcomeTest {
             ShipsMap selected = ShipsMap.createSingle(espionageProbe, 1L);
             Navigator navigator = mock(Navigator.class);
 
-            try (var navigators = mockStatic(Navigator.class);
-                 var readers = mockConstruction(SendFleetGIR.class, (reader, context) -> {
-                     when(reader.selectShips(any())).thenReturn(selected);
-                     when(reader.parseDurationSeconds()).thenReturn(10L);
-                     when(reader.parseFleetVisited()).thenReturn(LocalDateTime.now().plusMinutes(1));
-                     when(reader.parseFleetBack()).thenReturn(LocalDateTime.now().plusMinutes(2));
-                     when(reader.sendFleet(any())).thenReturn(rejection);
-                 })) {
+            when(reader.selectShips(any())).thenReturn(selected);
+            when(reader.parseDurationSeconds()).thenReturn(10L);
+            when(reader.parseFleetVisited()).thenReturn(LocalDateTime.now().plusMinutes(1));
+            when(reader.parseFleetBack()).thenReturn(LocalDateTime.now().plusMinutes(2));
+            when(reader.sendFleet(any())).thenReturn(rejection);
+            try (var navigators = mockStatic(Navigator.class)) {
                 navigators.when(Navigator::getInstance).thenReturn(navigator);
 
-                assertThat(processor.execute(wd, command)).isEqualTo(rejection);
+                assertThat(processor.execute(url, reader, command)).isEqualTo(rejection);
                 assertThat(status.getStatus()).isEqualTo(FAILED);
                 assertThat(status.getIssue()).isEqualTo(rejection);
                 verify(fleets, never()).save(any());

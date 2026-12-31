@@ -65,7 +65,7 @@ The summary contains `navigatorStatus`, `activeThreads`, `commandDeque`, and `no
 
 ## Graceful stop
 
-When stopping a registered worker, the conductor sends a correlated `request:stop` with the standard request envelope. Snark responds with `response:stop` and payload `{"accepted": true}`, explicitly closes the consumer's ChromeDriver browser, then closes its Spring application context before exiting. If the worker is disconnected or does not exit within the conductor's graceful-stop timeout, the conductor falls back to terminating the process.
+When stopping a registered worker, the conductor sends a correlated `request:stop` with the standard request envelope. Snark responds with `response:stop` and payload `{"accepted": true}`, explicitly closes the consumer's browser, then closes its Spring application context before exiting. If the worker is disconnected or does not exit within the conductor's graceful-stop timeout, the conductor falls back to terminating the process.
 
 When the conductor's application context shuts down, it sends `request:stop` to every currently managed worker process, whether it was started by an automatic schedule or manually. It sends the requests to all workers before waiting for exits, then applies the same timeout and forced-termination fallback used for an individual stop. Automatic restarts are disabled once conductor shutdown begins.
 
@@ -75,7 +75,7 @@ When snark encounters a fatal runtime condition that requires a fresh process, i
 
 ## Logged-out / lobby waiting event
 
-When the current game window returns to the lobby and the worker is pausing before attempting the next resume, it sends an unsolicited `event:logged-out` message on its active WebSocket session. The payload contains `state: "logged_out"` and `retryAt` with the next retry time in `HH:mm:ss` format. The conductor treats this as a waiting state rather than as `stopped`; it keeps the instance alive and shows the retry time in the status message. Once the wait is over and `GISession.start()` is triggered again, the worker emits a normal `starting` update and then proceeds to `running` once the first live status arrives. This means the lifecycle order is `logged_out` -> `starting` -> `running`.
+When the current game window returns to the lobby and the worker is pausing before attempting the next resume, it sends an unsolicited `event:logged-out` message on its active WebSocket session. The payload contains `state: "logged_out"` and `retryAt` with the next retry time in `HH:mm:ss` format. The conductor treats this as a waiting state rather than as `stopped`; it keeps the instance alive and shows the retry time in the status message. Once the wait is over and the consumer reconnects, the worker emits a normal `starting` update and then proceeds to `running` once the first live status arrives. This means the lifecycle order is `logged_out` -> `starting` -> `running`.
 
 ## Paginated colony details
 

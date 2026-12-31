@@ -1,103 +1,105 @@
-# Project Instructions
+# Snark
 
-## Setup
+Snark is a multi-instance system for managing game automation. **Conductor**
+starts and monitors instances; each **snark** worker runs one instance and
+uses Playwright to interact with the game. The `common` module contains shared
+contracts and utilities.
 
-To install Java 23 using PowerShell, you can use **Chocolatey**, a package manager for Windows. Follow these steps:
+## Requirements
 
-1. **Open PowerShell with administrator privileges:**
+- Java 23 on both the build and runtime machines. Make sure `java` on `PATH`
+  uses Java 23, including for worker processes launched by conductor.
+- Maven 3.6+ to build the project and run the browser installation command
+  below. Maven is not required to run the packaged applications.
+- The Chromium version installed by the project's Playwright dependency, on
+  every machine that runs a worker. Internet access is needed for installation
+  and for connecting to the game.
+- A writable directory for instance configuration, databases and logs. A
+  graphical desktop is required for the default visible browser; use
+  `consumer.headless=true` when running without one. Linux may also require
+  additional system libraries for Chromium.
 
-    - Press **Win + S** (Windows key + S) and type **PowerShell**.
-    - Right-click on **Windows PowerShell** from the search results.
-    - Select **"Run as Administrator"**.
+Check the installed tools with `java -version` and `mvn -version`. Chrome,
+ChromeDriver and Selenium are not required.
 
-2. **Install Chocolatey (if not already installed):**
+## Build and install Chromium
 
-    ```powershell
-    Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-    ```
-
-3. **Install Java 23:**
-
-   After installing Chocolatey, run the following command in PowerShell to install Java 23:
-
-    ```powershell
-   choco install openjdk --version=23
-    ```
-
-4. **Verify the installation:**
-
-   Once the installation is complete, you can verify that Java 23 was installed correctly by running:
-
-    ```powershell
-    java -version
-    ```
-
-   If the output shows a version lower than 23, it may be necessary to add the `bin` directory of your Java installation to the system's `Path` environment variable.
-
----
-
-## Build the Project
-
-To build the project, execute the following command in the project's root directory:
+From the repository root, using JDK 23:
 
 ```powershell
-mvn clean package
+mvn -pl 'snark,conductor' -am -DskipTests install
+$env:PLAYWRIGHT_SKIP_BROWSER_GC = "1"
+mvn -pl snark exec:java '-Dexec.mainClass=com.microsoft.playwright.CLI' '-Dexec.args=install chromium'
 ```
 
----
+The first command builds and installs the project modules into the local
+Maven repository. The next commands install the Chromium version matching the
+project's Playwright dependency. `PLAYWRIGHT_SKIP_BROWSER_GC` prevents the
+installer from removing browser versions cached for other Playwright projects.
+Both steps may download dependencies. The worker does not download Chromium at
+startup; install it on the target machine under the account that runs the
+worker. Repeat the browser installation when the project's Playwright version
+changes.
 
-## Configure the Project
+On Linux or macOS, use `export PLAYWRIGHT_SKIP_BROWSER_GC=1` instead of the
+PowerShell environment assignment. On Linux, missing system libraries must
+also be installed; Playwright's `install-deps chromium` command can install
+them on supported distributions with suitable administrator privileges.
 
-1. **Set up the server:**
+## Run with conductor
 
-    - Specify the server you want to play on.
-    - Request a hash key from the server administrator and enter it in the `main.hash` file.
-
-2. **Update credentials:**
-
-    - Enter your login credentials (username and password).
-    - Update the server name as needed.
-
-3. **Database configuration:**
-
-   The application supports two database variants:
-
-   - PostgreSQL mode: use `-Ddatabase-name=<database_name>`
-     ```powershell
-     java -Ddatabase-name=my_database -jar snark.jar
-     ```
-     In this variant, the app connects to PostgreSQL on localhost and uses the provided database name.
-
-   - H2 file mode: use `-Ddatabase-file=<path_to_h2_file>`
-     ```powershell
-     java -Ddatabase-file=./db/snark -jar snark.jar
-     ```
-     If the file does not exist, the application creates it automatically. If the value is empty or omitted, the default file name `snark` is created in the current working directory.
-
-   You may use either one of these parameters depending on your setup. If neither is set, the app falls back to the local H2 file database behavior.
-
----
-
-## Run the Program
-
-After building the project, you can run the program from the project root using one of the supported variants:
-
-### PostgreSQL
+The build produces runnable JARs in `conductor/target` and `snark/target`.
+For example, from the repository root in PowerShell:
 
 ```powershell
-java -Ddatabase-name=my_database -jar snark.jar
+java -jar .\conductor\target\conductor-0.3.0-SNAPSHOT.jar --worker=.\snark\target\snark-0.3.0-SNAPSHOT.jar
 ```
 
-### H2 file
+Use the actual JAR names if the project version changes. Conductor creates
+the instance and template directories and launches the worker for each
+instance. See the [conductor guide](conductor/README.md) for instance
+creation, templates and startup options.
+
+Configure the consumer with the account login, password and server session
+hash using the instance configuration or properties file. Keep credentials
+private and do not commit them. Playwright is the default backend; change an
+existing `consumer.browser_backend=selenium` setting to `playwright`, or
+remove it. Legacy `consumer.driver` settings are ignored.
+
+Each instance uses its own local H2 database by default; no database server is
+needed. An instance configured with `databaseName` uses PostgreSQL instead.
+See the [consumer guide](doc/domain/thread/consumer.md) for configuration
+details and known limitations.
+
+## Run a worker directly
+
+For a standalone worker, supply a properties file and optionally an H2
+database path:
 
 ```powershell
-java -Ddatabase-file=./db/snark -jar snark.jar
+java '-Dproperties=C:\path\to\server.properties' '-Ddatabase-file=C:\path\to\db\snark' -jar .\snark\target\snark-0.3.0-SNAPSHOT.jar
 ```
 
-If you want the default local H2 database file, you can also run:
+If `database-file` is omitted, the worker creates or opens a local `snark`
+database in its working directory. Alternatively, `-Ddatabase-name=<name>`
+selects PostgreSQL on `localhost:5432`; the current implementation uses
+username `postgres` with an empty password.
 
-```powershell
-java -jar snark.jar
-```
+Back up existing databases before migrating them. A Flyway checksum mismatch
+in an existing database can prevent startup; do not repair or replace it
+without first investigating the migration history.
 
-Hint: To open a PowerShell window in the desired directory, hold **Shift**, right-click in the folder, and select **"Open PowerShell window here."**.
+## Testing status
+
+Playwright has been exercised against synthetic local pages, not the live game.
+Actual login, selectors, reconnection and command effects remain unverified.
+Start manual checks with action-producing threads disabled, and supervise
+fleet and other state-changing actions: a successful click does not necessarily
+mean the game accepted the action.
+
+## Documentation
+
+Domain behavior and configuration are described in [doc/domain](doc/domain);
+system design and runtime behavior are in [doc/architecture](doc/architecture).
+The [consumer guide](doc/domain/thread/consumer.md) describes the Playwright
+setup, browser options and current limitations in detail.

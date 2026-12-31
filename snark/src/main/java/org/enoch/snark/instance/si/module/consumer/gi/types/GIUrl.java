@@ -6,7 +6,6 @@ import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.entity.PlayerEntity;
 import org.enoch.snark.instance.service.Navigator;
 import org.enoch.snark.instance.si.Core;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.service.TechnologyService;
 import org.enoch.snark.instance.model.to.Planet;
 import org.enoch.snark.instance.model.to.SystemView;
@@ -25,10 +24,6 @@ public class GIUrl {
     private static final Pattern FLEET_STATUS_PATTERN =
             Pattern.compile("\\D+(\\d+)\\D+(\\d+)\\D+(\\d+)\\D+(\\d+)");
     private final GamePage page;
-
-    public GIUrl(Wd wd) {
-        this(new SeleniumGamePage(wd));
-    }
 
     public GIUrl(GamePage page) {
         this.page = Objects.requireNonNull(page, "page");

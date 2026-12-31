@@ -15,8 +15,6 @@ import org.enoch.snark.db.repository.GalaxyRepository;
 import org.enoch.snark.db.repository.PlayerRepository;
 import org.enoch.snark.db.repository.TargetRepository;
 import org.enoch.snark.instance.model.to.Planet;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
-import org.enoch.snark.instance.si.module.consumer.gi.GalaxyGIR;
 import org.enoch.snark.instance.si.module.consumer.gi.GalaxyOperations;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.enoch.snark.instance.si.module.consumer.gi.types.Mission;
@@ -36,16 +34,7 @@ public class GalaxyAnalyzeProcessor{
     private final TargetRepository targetRepository;
     private final GalaxyRepository galaxyRepository;
 
-    public ExecutionIssue execute(Wd wd, GalaxyAnalyzeCommand command) {
-        return execute(wd.url(), new GalaxyGIR(wd), command, true);
-    }
-
     public ExecutionIssue execute(GIUrl url, GalaxyOperations gir, GalaxyAnalyzeCommand command) {
-        return execute(url, gir, command, false);
-    }
-
-    private ExecutionIssue execute(GIUrl url, GalaxyOperations gir, GalaxyAnalyzeCommand command,
-                                   boolean removeMissingTargets) {
         Integer galaxy = command.getSystemView().getGalaxy();
         Integer system = command.getSystemView().getSystem();
 
@@ -53,7 +42,6 @@ public class GalaxyAnalyzeProcessor{
         List<TargetEntity> fromDB = targetRepository.findByGalaxyAndSystem(galaxy, system);
         gir.updateGalaxy(command.getSystemView(), fromDB);
 
-        if (removeMissingTargets) removeNotUpdated(fromDB);
         List<TargetEntity> newTargets = fromDB.stream().filter(targetEntity -> targetEntity.updated != null && targetEntity.id == null).toList();
         addNewTargets(newTargets, command.getSpyPositions(), command.getSpyNew());
 
@@ -78,17 +66,6 @@ public class GalaxyAnalyzeProcessor{
             return RETRY;
         }
         return NO_ISSUE;
-    }
-
-    private void removeNotUpdated(List<TargetEntity> targets) {
-
-        List<TargetEntity> list = targets.stream().filter(targetEntity -> targetEntity.updated == null).toList();
-        if(!list.isEmpty()) {
-            System.err.print(list.size()+" targets to remove: ");
-            list.forEach(System.err::print);
-            System.err.println();
-        }
-        targetRepository.deleteAll(list);
     }
 
     @Transactional

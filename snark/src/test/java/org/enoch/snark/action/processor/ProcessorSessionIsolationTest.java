@@ -4,7 +4,6 @@ import org.enoch.snark.action.command.BuildCommand;
 import org.enoch.snark.action.command.LoadColoniesCommand;
 import org.enoch.snark.action.command.OpenPageCommand;
 import org.enoch.snark.action.command.UpdateResearchCommand;
-import org.enoch.snark.common.SleepUtil;
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.entity.MessageEntity;
 import org.enoch.snark.db.entity.PlayerEntity;
@@ -21,17 +20,12 @@ import org.enoch.snark.instance.service.TechnologyService;
 import org.enoch.snark.instance.si.Core;
 import org.enoch.snark.instance.si.module.building.BuildRequest;
 import org.enoch.snark.instance.si.module.building.BuildRequirements;
-import org.enoch.snark.instance.si.module.consumer.gi.BaseGameInfoGIR;
-import org.enoch.snark.instance.si.module.consumer.gi.TechnologyGIR;
+import org.enoch.snark.instance.si.module.consumer.gi.ColonyReader;
+import org.enoch.snark.instance.si.module.consumer.gi.MessageReader;
 import org.enoch.snark.instance.si.module.consumer.gi.TechnologyActions;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.junit.jupiter.api.Test;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebElement;
-import org.openqa.selenium.chrome.ChromeDriver;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,38 +44,31 @@ class ProcessorSessionIsolationTest {
         ColonyRepository colonies = mock(ColonyRepository.class);
         PlayerRepository players = mock(PlayerRepository.class);
         BuildProcessor processor = new BuildProcessor(colonies, players);
-        Wd first = mock(Wd.class);
-        Wd second = mock(Wd.class);
         GIUrl firstUrl = mock(GIUrl.class);
         GIUrl secondUrl = mock(GIUrl.class);
-        when(first.url()).thenReturn(firstUrl);
-        when(second.url()).thenReturn(secondUrl);
+        TechnologyActions first = mock(TechnologyActions.class);
+        TechnologyActions second = mock(TechnologyActions.class);
         ColonyEntity colony = colony(12);
         when(firstUrl.openComponent(SUPPLIES, colony)).thenReturn(colony);
         when(secondUrl.openComponent(SUPPLIES, colony)).thenReturn(colony);
         BuildRequirements requirements = mock(BuildRequirements.class);
         requirements.request = new BuildRequest(Building.metalMine, 1);
         TechnologyService service = mock(TechnologyService.class);
-        List<List<?>> arguments = new ArrayList<>();
-
-        try (var services = mockStatic(TechnologyService.class, CALLS_REAL_METHODS);
-             var readers = mockConstruction(TechnologyGIR.class, (reader, context) -> {
-                 arguments.add(context.arguments());
-                 when(reader.upgradeBuilding(requirements)).thenReturn(true);
-                 when(reader.updateQueue(colony, TechnologyService.BUILDING)).thenReturn(15L);
-             })) {
+        when(first.upgradeBuilding(requirements)).thenReturn(true);
+        when(second.upgradeBuilding(requirements)).thenReturn(true);
+        when(first.updateQueue(colony, TechnologyService.BUILDING)).thenReturn(15L);
+        when(second.updateQueue(colony, TechnologyService.BUILDING)).thenReturn(15L);
+        try (var services = mockStatic(TechnologyService.class, CALLS_REAL_METHODS)) {
             services.when(TechnologyService::getInstance).thenReturn(service);
             BuildCommand firstCommand = new BuildCommand(colony, requirements);
             BuildCommand secondCommand = new BuildCommand(colony, requirements);
 
-            assertThat(processor.execute(first, firstCommand)).isEqualTo(NO_ISSUE);
-            assertThat(processor.execute(second, secondCommand)).isEqualTo(NO_ISSUE);
-            assertThat(readers.constructed()).hasSize(2);
-            assertThat(arguments).containsExactly(List.of(first), List.of(second));
+            assertThat(processor.execute(firstUrl, first, firstCommand)).isEqualTo(NO_ISSUE);
+            assertThat(processor.execute(secondUrl, second, secondCommand)).isEqualTo(NO_ISSUE);
             verify(firstUrl, times(2)).openComponent(SUPPLIES, colony);
             verify(secondUrl, times(2)).openComponent(SUPPLIES, colony);
-            verify(readers.constructed().get(0)).updateQueue(colony, TechnologyService.BUILDING);
-            verify(readers.constructed().get(1)).updateQueue(colony, TechnologyService.BUILDING);
+            verify(first).updateQueue(colony, TechnologyService.BUILDING);
+            verify(second).updateQueue(colony, TechnologyService.BUILDING);
             assertThat(firstCommand.getFollowingAction().getCommand()).isInstanceOf(OpenPageCommand.class);
             assertThat(secondCommand.getFollowingAction().getCommand()).isInstanceOf(OpenPageCommand.class);
             assertThat(firstCommand.getFollowingAction().getSecondsToDelay()).isEqualTo(15);
@@ -128,30 +115,24 @@ class ProcessorSessionIsolationTest {
     }
 
     @Test
-    void colonyLoadCreatesReaderForEachExecution() {
+    void colonyLoadUsesReaderForEachExecution() {
         Core core = mock(Core.class);
         ColonyRepository colonies = mock(ColonyRepository.class);
         FleetRepository fleets = mock(FleetRepository.class);
         ExpressionService expressions = mock(ExpressionService.class);
         LoadColoniesProcessor processor = new LoadColoniesProcessor(core, colonies, fleets, expressions);
-        Wd first = mock(Wd.class);
-        Wd second = mock(Wd.class);
+        ColonyReader first = mock(ColonyReader.class);
+        ColonyReader second = mock(ColonyReader.class);
         when(colonies.findAll()).thenReturn(List.of());
         ColonyEntity previous = Core.getLastVisited();
         Core.setLastVisited(colony(99));
-        List<List<?>> arguments = new ArrayList<>();
-
-        try (var readers = mockConstruction(BaseGameInfoGIR.class,
-                (reader, context) -> {
-                    arguments.add(context.arguments());
-                    when(reader.loadPlanetList()).thenReturn(List.of());
-                })) {
+        when(first.loadPlanetList()).thenReturn(List.of());
+        when(second.loadPlanetList()).thenReturn(List.of());
+        try {
             assertThat(processor.execute(first, new LoadColoniesCommand())).isEqualTo(NO_ISSUE);
             assertThat(processor.execute(second, new LoadColoniesCommand())).isEqualTo(NO_ISSUE);
-            assertThat(readers.constructed()).hasSize(2);
-            assertThat(arguments).containsExactly(List.of(first), List.of(second));
-            verify(readers.constructed().get(0)).loadPlanetList();
-            verify(readers.constructed().get(1)).loadPlanetList();
+            verify(first).loadPlanetList();
+            verify(second).loadPlanetList();
         } finally {
             Core.setLastVisited(previous);
         }
@@ -166,11 +147,9 @@ class ProcessorSessionIsolationTest {
         LoadColoniesProcessor processor = new LoadColoniesProcessor(core, colonies, fleets, expressions);
         when(colonies.findAll()).thenReturn(List.of(colony(1)));
 
-        try (var readers = mockConstruction(BaseGameInfoGIR.class, (reader, context) ->
-                when(reader.loadPlanetList()).thenThrow(new IllegalStateException("incomplete page")))) {
-            assertThat(processor.execute(mock(Wd.class), new LoadColoniesCommand())).isEqualTo(OTHER);
-            assertThat(readers.constructed()).hasSize(1);
-        }
+        ColonyReader reader = mock(ColonyReader.class);
+        when(reader.loadPlanetList()).thenThrow(new IllegalStateException("incomplete page"));
+        assertThat(processor.execute(reader, new LoadColoniesCommand())).isEqualTo(OTHER);
 
         verify(colonies, never()).delete(any());
         verify(colonies, never()).save(any());
@@ -183,32 +162,20 @@ class ProcessorSessionIsolationTest {
         MessageRepository messages = mock(MessageRepository.class);
         ReadMessageProcessor processor = new ReadMessageProcessor(mock(Core.class), colonies,
                 mock(TargetRepository.class), mock(PlayerRepository.class), messages);
-        Wd first = mock(Wd.class);
-        Wd second = mock(Wd.class);
         GIUrl firstUrl = mock(GIUrl.class);
         GIUrl secondUrl = mock(GIUrl.class);
-        ChromeDriver firstDriver = mock(ChromeDriver.class);
-        ChromeDriver secondDriver = mock(ChromeDriver.class);
-        WebElement firstLink = mock(WebElement.class);
-        WebElement secondLink = mock(WebElement.class);
-        when(first.url()).thenReturn(firstUrl);
-        when(second.url()).thenReturn(secondUrl);
-        when(first.getWebDriver()).thenReturn(firstDriver);
-        when(second.getWebDriver()).thenReturn(secondDriver);
-        when(firstDriver.findElements(By.tagName("a"))).thenReturn(List.of(firstLink));
-        when(secondDriver.findElements(By.tagName("a"))).thenReturn(List.of(secondLink));
-        when(firstLink.getAttribute("href")).thenReturn("http://127.0.0.1/?messageId=1");
-        when(secondLink.getAttribute("href")).thenReturn("http://127.0.0.1/?messageId=2");
+        MessageReader first = mock(MessageReader.class);
+        MessageReader second = mock(MessageReader.class);
+        when(first.links()).thenReturn(List.of("http://127.0.0.1/?messageId=1"));
+        when(second.links()).thenReturn(List.of("http://127.0.0.1/?messageId=2"));
         when(messages.findByMessageId(anyLong())).thenReturn(Optional.of(new MessageEntity()));
         ColonyEntity firstColony = colony(1);
         ColonyEntity secondColony = colony(2);
         when(firstUrl.openComponent(OVERVIEW, null)).thenReturn(firstColony);
         when(secondUrl.openComponent(OVERVIEW, null)).thenReturn(secondColony);
 
-        try (var sleep = mockStatic(SleepUtil.class)) {
-            assertThat(processor.execute(first)).isEqualTo(NO_ISSUE);
-            assertThat(processor.execute(second)).isEqualTo(NO_ISSUE);
-        }
+        assertThat(processor.execute(firstUrl, first)).isEqualTo(NO_ISSUE);
+        assertThat(processor.execute(secondUrl, second)).isEqualTo(NO_ISSUE);
 
         verify(firstUrl).openMessages();
         verify(secondUrl).openMessages();

@@ -10,10 +10,8 @@ import org.enoch.snark.db.repository.ColonyRepository;
 import org.enoch.snark.db.repository.FleetRepository;
 import org.enoch.snark.expression.ExpressionService;
 import org.enoch.snark.instance.si.Core;
-import org.enoch.snark.instance.si.module.consumer.gi.BaseGameInfoGIR;
 import org.enoch.snark.instance.si.module.consumer.gi.ColonyReader;
 import org.enoch.snark.instance.model.action.DiffLists;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.springframework.context.annotation.Scope;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
@@ -37,11 +35,6 @@ public class LoadColoniesProcessor {
     private final ColonyRepository colonyRepository;
     private final FleetRepository fleetRepository;
     private final ExpressionService expressionService;
-
-    @Transactional
-    public ExecutionIssue execute(Wd wd, LoadColoniesCommand command) {
-        return execute(new BaseGameInfoGIR(wd), command);
-    }
 
     @Transactional
     public ExecutionIssue execute(ColonyReader reader, LoadColoniesCommand command) {

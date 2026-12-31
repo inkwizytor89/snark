@@ -91,6 +91,20 @@ class PlaywrightMessageCommandTest {
     }
 
     @Test
+    void messageIsMarkedBeforeClickCanFail() {
+        var attempt = actions.beginCommand();
+        doAnswer(invocation -> {
+            assertThat(attempt.action()).isEqualTo("send message");
+            throw new IllegalStateException("click failed");
+        }).when(send).click();
+
+        assertThatThrownBy(() -> new SendMessageToPlayerProcessor().execute(actions.messages(), command))
+                .isInstanceOf(IllegalStateException.class).hasMessage("click failed");
+        assertThat(attempt.wasAttempted()).isTrue();
+        actions.endCommand();
+    }
+
+    @Test
     void failureAfterProcessorReturnIsStillTreatedAsUnknown() {
         CommandProcessor realDispatcher = dispatcher();
         CommandProcessor transactionProxy = mock(CommandProcessor.class);

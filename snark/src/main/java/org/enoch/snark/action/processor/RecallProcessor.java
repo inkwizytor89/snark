@@ -5,8 +5,6 @@ import org.enoch.snark.action.command.RecallCommand;
 import org.enoch.snark.action.command.status.ExecutionIssue;
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.repository.ColonyRepository;
-import org.enoch.snark.instance.si.module.consumer.gi.EventContentGIR;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.FleetRecall;
 import org.enoch.snark.instance.si.module.consumer.gi.EventFleetReader;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
@@ -22,11 +20,6 @@ public class RecallProcessor{
 
     private final UpdateFleetEventsProcessor updateFleetEventsProcessor;
     private final ColonyRepository colonyRepository;
-
-    public ExecutionIssue execute(Wd wd, RecallCommand command) {
-        return execute(wd.url(), promise -> new EventContentGIR(wd).recall(promise),
-                () -> new EventContentGIR(wd).readEventFleet(), command);
-    }
 
     public ExecutionIssue execute(GIUrl url, FleetRecall recallAction, EventFleetReader events, RecallCommand command) {
         ColonyEntity colony = url.openComponent(FLEETDISPATCH, null);

@@ -53,6 +53,17 @@ class PlaywrightColonyReaderTest {
     }
 
     @Test
+    void parsesPlanetWithoutMoon() {
+        List<ColonyEntity> colonies = PlaywrightColonyReader.parse(
+                HTML.replace("<a class=\"moonlink\" href=\"/game?cp=22&amp;page=overview\"></a>", ""));
+        assertThat(colonies).singleElement().satisfies(colony -> {
+            assertThat(colony.type).isEqualTo(ColonyType.PLANET);
+            assertThat(colony.cp).isEqualTo(11);
+            assertThat(colony.cpm).isNull();
+        });
+    }
+
+    @Test
     void rejectsIncompleteOrInconsistentSnapshots() {
         for (String invalid : List.of(
                 HTML.replace("1 / 12", "2 / 12"),

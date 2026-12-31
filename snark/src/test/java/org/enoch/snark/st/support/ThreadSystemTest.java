@@ -22,7 +22,6 @@ import org.enoch.snark.instance.si.module.ThreadBeanFactory;
 import org.enoch.snark.instance.si.module.ThreadIterationDriver;
 import org.enoch.snark.instance.si.module.building.BuildingCost;
 import org.enoch.snark.instance.si.module.queuesimulator.QueueSimulatorThread;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.defense.AlarmSoundPlayer;
 import org.enoch.snark.instance.si.module.event.NotificationSoundPlayer;
 import org.enoch.snark.ws.SnarkWebSocketClient;
@@ -32,10 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
-import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
-import org.openqa.selenium.chrome.ChromeDriver;
-import io.github.bonigarcia.wdm.WebDriverManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -50,7 +46,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 
 @Tag("system")
@@ -73,9 +68,6 @@ public abstract class ThreadSystemTest {
     @Autowired protected JdbcTemplate jdbc;
 
     private final List<AbstractThread> created = new ArrayList<>();
-    private MockedConstruction<Wd> browserGuard;
-    private MockedConstruction<ChromeDriver> chromeGuard;
-    private MockedStatic<WebDriverManager> driverManagerGuard;
     private MockedStatic<Playwright> playwrightGuard;
     private MockedStatic<Cleaner> cleanerGuard;
     private MockedStatic<AlarmSoundPlayer> alarmGuard;
@@ -105,15 +97,6 @@ public abstract class ThreadSystemTest {
             jdbc.execute("SET REFERENTIAL_INTEGRITY TRUE");
         }
         resetRuntime();
-        browserGuard = mockConstruction(Wd.class, (mock, context) -> {
-            throw new IllegalStateException("Browser access is forbidden in system tests");
-        });
-        chromeGuard = mockConstruction(ChromeDriver.class, (mock, context) -> {
-            throw new IllegalStateException("ChromeDriver access is forbidden in system tests");
-        });
-        driverManagerGuard = mockStatic(WebDriverManager.class, invocation -> {
-            throw new IllegalStateException("WebDriverManager access is forbidden in system tests");
-        });
         playwrightGuard = mockStatic(Playwright.class, invocation -> {
             throw new IllegalStateException("Playwright access is forbidden in system tests");
         });
@@ -151,16 +134,10 @@ public abstract class ThreadSystemTest {
         if (alarmGuard != null) cleanup.add(alarmGuard::close);
         if (cleanerGuard != null) cleanup.add(cleanerGuard::close);
         if (playwrightGuard != null) cleanup.add(playwrightGuard::close);
-        if (driverManagerGuard != null) cleanup.add(driverManagerGuard::close);
-        if (chromeGuard != null) cleanup.add(chromeGuard::close);
-        if (browserGuard != null) cleanup.add(browserGuard::close);
         notificationGuard = null;
         alarmGuard = null;
         cleanerGuard = null;
         playwrightGuard = null;
-        driverManagerGuard = null;
-        chromeGuard = null;
-        browserGuard = null;
         allowAlarm = false;
         alarmEvents.clear();
         cleanup.add(this::resetRuntime);

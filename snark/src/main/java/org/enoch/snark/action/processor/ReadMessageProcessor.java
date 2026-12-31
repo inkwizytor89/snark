@@ -15,10 +15,8 @@ import org.enoch.snark.db.repository.PlayerRepository;
 import org.enoch.snark.db.repository.TargetRepository;
 import org.enoch.snark.instance.service.MessageService;
 import org.enoch.snark.instance.si.Core;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.MessageReader;
 import org.enoch.snark.instance.si.module.consumer.gi.MessageLink;
-import org.enoch.snark.instance.si.module.consumer.gi.SeleniumMessageReader;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.enoch.snark.instance.model.to.SystemView;
 import org.springframework.context.annotation.Scope;
@@ -36,10 +34,6 @@ public class ReadMessageProcessor {
     private final TargetRepository targetRepository;
     private final PlayerRepository playerRepository;
     private final MessageRepository messageRepository;
-
-    public ExecutionIssue execute(Wd wd) {
-        return execute(wd.url(), new SeleniumMessageReader(wd));
-    }
 
     public ExecutionIssue execute(GIUrl url, MessageReader reader) {
         url.openMessages();

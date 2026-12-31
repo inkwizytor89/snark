@@ -20,7 +20,6 @@ import org.enoch.snark.instance.si.module.defense.AlarmSoundPlayer;
 import org.enoch.snark.instance.si.module.event.NotificationSoundPlayer;
 import org.enoch.snark.instance.si.module.AbstractThread;
 import org.enoch.snark.instance.si.module.ThreadIterationDriver;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.enoch.snark.st.support.CoordinateBuilder;
 import org.enoch.snark.st.support.ThreadSystemTest;
@@ -29,8 +28,6 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.openqa.selenium.chrome.ChromeDriver;
-import io.github.bonigarcia.wdm.WebDriverManager;
 
 import java.util.Map;
 import java.time.LocalDateTime;
@@ -193,19 +190,7 @@ class SystemHarnessTest extends ThreadSystemTest {
     }
 
     @Test
-    void browserConstructionIsBlocked() {
-        assertThatThrownBy(() -> new Wd("unused"))
-                .hasRootCauseInstanceOf(IllegalStateException.class)
-                .hasStackTraceContaining("Browser access is forbidden");
-    }
-
-    @Test
-    void directDriverAndBackgroundCleanerAccessAreBlocked() {
-        assertThatThrownBy(ChromeDriver::new)
-                .hasRootCauseInstanceOf(IllegalStateException.class)
-                .hasStackTraceContaining("ChromeDriver access is forbidden");
-        assertThatThrownBy(WebDriverManager::chromedriver)
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("WebDriverManager access");
+    void browserAndBackgroundCleanerAccessAreBlocked() {
         assertThatThrownBy(Playwright::create)
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("Playwright access");
         assertThatThrownBy(Cleaner::getInstance)
@@ -242,10 +227,8 @@ class SystemHarnessTest extends ThreadSystemTest {
                     .hasMessageContaining("static mocking is already registered");
             cleanUp();
         }
-        try (var driverGuard = mockStatic(WebDriverManager.class);
-             var browser = mockConstruction(Wd.class)) {
-            assertThat(driverGuard).isNotNull();
-            assertThat(browser.constructed()).isEmpty();
+        try (var browser = mockStatic(Playwright.class)) {
+            assertThat(browser).isNotNull();
         }
     }
 
@@ -254,17 +237,14 @@ class SystemHarnessTest extends ThreadSystemTest {
         var stored = new CoordinateBuilder("p_1_100_4", colonies).build();
         var result = colonies.findById(stored.id).orElseThrow();
         result.metal = 1234L;
-        Wd driver = mock(Wd.class);
         GIUrl page = mock(GIUrl.class);
-        when(driver.url()).thenReturn(page);
         when(page.openComponent(FLEETDISPATCH, stored)).thenReturn(result);
 
-        assertThat(openPageProcessor.execute(driver, new OpenPageCommand(FLEETDISPATCH, stored)))
+        assertThat(openPageProcessor.execute(page, new OpenPageCommand(FLEETDISPATCH, stored)))
                 .isEqualTo(ExecutionIssue.NO_ISSUE);
         assertThat(colonies.findById(stored.id).orElseThrow().metal).isEqualTo(1234L);
         verify(page).openComponent(FLEETDISPATCH, stored);
-        verify(driver).url();
-        verifyNoMoreInteractions(page, driver);
+        verifyNoMoreInteractions(page);
     }
 
     @Test

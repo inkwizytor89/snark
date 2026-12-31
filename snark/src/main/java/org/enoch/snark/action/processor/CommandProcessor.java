@@ -2,11 +2,8 @@ package org.enoch.snark.action.processor;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.NotImplementedException;
 import org.enoch.snark.action.command.*;
-import org.enoch.snark.action.command.status.CommandStatus;
 import org.enoch.snark.action.command.status.ExecutionIssue;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserReadSession;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionSession;
 import org.springframework.context.annotation.Scope;
@@ -29,28 +26,6 @@ public class CommandProcessor {
     private final UpdateFleetEventsProcessor updateFleetEventsProcessor;
     private final UpdateResearchProcessor updateResearchProcessor;
     private final FleetSendProcessor fleetSendProcessor;
-
-    @Transactional
-    public ExecutionIssue execute(Wd wd, AbstractCommand abstractCommand) {
-        CommandStatus status = abstractCommand.getStatus();
-        status.setStatus(IN_PROGRESS);
-        // Dispatch is centralized here so each command type is handled by one processor.
-        return switch (abstractCommand) {
-            case OpenPageCommand open -> openPageProcessor.execute(wd, open);
-            case BuildCommand build -> buildProcessor.execute(wd, build);
-            case GalaxyAnalyzeCommand galaxyAnalyze -> galaxyAnalyzeProcessor.execute(wd, galaxyAnalyze);
-            case LoadColoniesCommand loadColonies -> loadColoniesProcessor.execute(wd, loadColonies);
-            case ReadMessageCommand readMessage -> readMessageProcessor.execute(wd);
-            case RecallCommand readMessage -> recallProcessor.execute(wd, readMessage);
-            case SendMessageToPlayerCommand command -> sendMessageToPlayerProcessor.execute(wd, command);
-            case UpdateFleetEventsCommand command -> updateFleetEventsProcessor.execute(wd, command);
-            case UpdateResearchCommand command -> updateResearchProcessor.execute(wd, command);
-            case SendCommand command -> fleetSendProcessor.execute(wd, command);
-            default -> throw new NotImplementedException("Missing processor for "+abstractCommand.getClass().getSimpleName());
-        };
-
-//        status.setStatus();
-    }
 
     @Transactional
     public ExecutionIssue execute(BrowserReadSession session, AbstractCommand command) {

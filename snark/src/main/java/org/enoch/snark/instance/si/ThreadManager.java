@@ -209,7 +209,12 @@ public class ThreadManager implements ApplicationRunner {
             return true;
         }
         managed.thread.destroy();
-        managed.executor.shutdownNow();
+        if (managed.thread instanceof ConsumerThread consumer) {
+            consumer.interruptUnlessClosing(managed.executor::shutdownNow);
+            managed.executor.shutdown();
+        } else {
+            managed.executor.shutdownNow();
+        }
         try {
             if (!managed.executor.awaitTermination(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 log.error("Timed out stopping database thread {}; replacement will not start", identity);

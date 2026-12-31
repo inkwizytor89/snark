@@ -7,9 +7,7 @@ import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.db.repository.ColonyRepository;
 import org.enoch.snark.instance.model.to.EventFleet;
 import org.enoch.snark.instance.service.Navigator;
-import org.enoch.snark.instance.si.module.consumer.gi.EventContentGIR;
 import org.enoch.snark.instance.si.module.consumer.gi.EventFleetReader;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -24,10 +22,6 @@ import static org.enoch.common.type.UrlComponent.FLEETDISPATCH;
 public class UpdateFleetEventsProcessor {
 
     private final ColonyRepository colonyRepository;
-
-    public ExecutionIssue execute(Wd wd, UpdateFleetEventsCommand command) {
-        return execute(wd.url(), () -> new EventContentGIR(wd).readEventFleet(), command);
-    }
 
     public ExecutionIssue execute(GIUrl url, EventFleetReader reader, UpdateFleetEventsCommand command) {
         ColonyEntity colony = url.openComponent(FLEETDISPATCH, null);

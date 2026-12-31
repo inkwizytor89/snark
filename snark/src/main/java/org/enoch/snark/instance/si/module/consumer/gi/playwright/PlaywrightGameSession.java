@@ -2,6 +2,7 @@ package org.enoch.snark.instance.si.module.consumer.gi.playwright;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.WaitForSelectorState;
 import org.enoch.snark.common.HashDecoder;
 import org.enoch.snark.instance.WorkerLifecycle;
 import org.enoch.snark.instance.si.module.consumer.Credentials;
@@ -13,24 +14,30 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.*;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.*;
 
 public final class PlaywrightGameSession implements AutoCloseable {
     private final PlaywrightSession session;
     private final WorkerLifecycle lifecycle;
     private final PlaywrightLobby lobby;
     private final PlaywrightAuthenticator authenticator;
+    private final URI lobbyUrl;
     private Page game;
     private BrowserActionSession actions;
     private URI server;
 
     PlaywrightGameSession(PlaywrightSession session, WorkerLifecycle lifecycle) {
+        this(session, lifecycle, URI.create(LOBBY_URL), URI.create(LOBBY_WITH_ACCOUNTS), URI.create(SIGN_IN_PAGE));
+    }
+
+    PlaywrightGameSession(PlaywrightSession session, WorkerLifecycle lifecycle,
+                          URI lobbyUrl, URI accountsUrl, URI signInUrl) {
         this.session = Objects.requireNonNull(session, "session");
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
+        this.lobbyUrl = Objects.requireNonNull(lobbyUrl, "lobbyUrl");
         lobby = new PlaywrightLobby(session);
-        URI lobbyUrl = URI.create(LOBBY_URL);
-        authenticator = new PlaywrightAuthenticator(session, lobby, lobbyUrl, URI.create(LOBBY_WITH_ACCOUNTS),
-                URI.create(SIGN_IN_PAGE), lobbyUrl.getHost());
+        authenticator = new PlaywrightAuthenticator(session, lobby, lobbyUrl, accountsUrl,
+                signInUrl, lobbyUrl.getHost());
     }
 
     public String connectIfNeeded(Credentials credentials) {
@@ -40,10 +47,10 @@ public final class PlaywrightGameSession implements AutoCloseable {
             String url = game.url();
             if (isServerUrl(url)) return null;
             if (url != null && !url.isBlank() && !url.equals("about:blank")
-                    && !isSameOrigin(URI.create(url), URI.create(LOBBY_URL))) {
+                    && !isSameOrigin(URI.create(url), lobbyUrl)) {
                 throw new IllegalStateException("Game page navigated outside the expected server and lobby");
             }
-            if (url != null && isSameOrigin(URI.create(url), URI.create(LOBBY_URL))) {
+            if (url != null && isSameOrigin(URI.create(url), lobbyUrl)) {
                 long seconds = credentials.restartDuration().getSeconds();
                 lifecycle.notifyLoggedOutAndWaiting(lifecycle.buildRetryMessage(LocalDateTime.now().plusSeconds(seconds)));
                 try {
@@ -84,6 +91,7 @@ public final class PlaywrightGameSession implements AutoCloseable {
     public boolean isAttacked() {
         actions();
         Locator alert = game.locator("#attack_alert");
+        alert.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
         if (alert.count() != 1) throw new IllegalStateException("Game attack indicator is unavailable");
         String classes = alert.getAttribute("class");
         if (classes == null) throw new IllegalStateException("Game attack indicator has no state");

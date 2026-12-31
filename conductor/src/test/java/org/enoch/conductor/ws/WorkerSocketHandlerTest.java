@@ -237,14 +237,14 @@ class WorkerSocketHandlerTest {
 
         String restartEvent = """
                 {"id":"restart-1","type":"event:restart-required","from":"worker#1","to":"conductor",
-                 "timestamp":2,"status":200,"payload":{"reason":"ChromeDriver window is unavailable"}}
+                 "timestamp":2,"status":200,"payload":{"reason":"Browser window is unavailable"}}
                 """;
         WebSocketSession staleSession = openSession();
         testHandler.receive(staleSession, restartEvent);
         assertNull(receivedRequest.get());
 
         testHandler.receive(registeredSession, restartEvent);
-        assertEquals("worker#1:ChromeDriver window is unavailable", receivedRequest.get());
+        assertEquals("worker#1:Browser window is unavailable", receivedRequest.get());
     }
 
     @Test

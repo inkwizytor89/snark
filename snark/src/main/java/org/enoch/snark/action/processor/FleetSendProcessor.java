@@ -25,8 +25,6 @@ import org.enoch.snark.instance.service.ConditionChecker;
 import org.enoch.snark.instance.service.Navigator;
 import org.enoch.snark.instance.service.ShipService;
 import org.enoch.snark.instance.si.Core;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
-import org.enoch.snark.instance.si.module.consumer.gi.SendFleetGIR;
 import org.enoch.snark.instance.si.module.consumer.gi.FleetActions;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.springframework.context.annotation.Scope;
@@ -63,10 +61,6 @@ public class FleetSendProcessor {
     private final ColonyRepository colonyRepository;
     private final ShipService shipService;
     private final Core core;
-
-    public ExecutionIssue execute(Wd wd, SendCommand command) {
-        return execute(wd.url(), new SendFleetGIR(wd), command);
-    }
 
     public ExecutionIssue execute(GIUrl url, FleetActions gir, SendCommand command) {
         openSendFleetView(url, command);

@@ -8,7 +8,7 @@ import com.microsoft.playwright.Playwright;
 import org.enoch.common.type.UrlComponent;
 import org.enoch.snark.action.command.LoadColoniesCommand;
 import org.enoch.snark.action.command.OpenPageCommand;
-import org.enoch.snark.action.command.ReadMessageCommand;
+import org.enoch.snark.action.command.UpdateHighScoreCommand;
 import org.enoch.snark.action.command.UpdateResearchCommand;
 import org.enoch.snark.action.command.UpdateFleetEventsCommand;
 import org.enoch.snark.action.command.status.ExecutionIssue;
@@ -113,9 +113,9 @@ class PlaywrightReadCommandTest {
         when(game.context()).thenReturn(context);
         BrowserReadSession reader = session.gameReader(game, "http://127.0.0.1/game");
 
-        assertThatThrownBy(() -> processor().execute(reader, new ReadMessageCommand()))
+        assertThatThrownBy(() -> processor().execute(reader, new UpdateHighScoreCommand(1)))
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("ReadMessageCommand");
+                .hasMessageContaining("UpdateHighScoreCommand");
         verify(game, never()).navigate(anyString());
     }
 

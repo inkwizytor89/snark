@@ -14,13 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.GF_COOKIE_CONSENT;
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.GF_COOKIE_CONSENT_YES;
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.GF_TOKEN_PRODUCTION;
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.LOGIN_BUTTON;
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.LOGIN_INPUT;
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.PASSWORD_BUTTON;
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.PASSWORD_INPUT;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.GF_COOKIE_CONSENT;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.GF_COOKIE_CONSENT_YES;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.GF_TOKEN_PRODUCTION;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.LOGIN_BUTTON;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.LOGIN_INPUT;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.PASSWORD_BUTTON;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.PASSWORD_INPUT;
 
 final class PlaywrightLobby {
     private static final double TIMEOUT_MILLIS = 60_000;

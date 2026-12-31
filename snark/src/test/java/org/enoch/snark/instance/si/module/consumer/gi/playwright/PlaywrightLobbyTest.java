@@ -20,7 +20,7 @@ import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.enoch.snark.instance.si.module.consumer.gi.SessionGIR.*;
+import static org.enoch.snark.instance.si.module.consumer.gi.LobbyConstants.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 

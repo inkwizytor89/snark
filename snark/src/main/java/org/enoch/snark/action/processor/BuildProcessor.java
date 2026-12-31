@@ -11,8 +11,6 @@ import org.enoch.snark.db.repository.ColonyRepository;
 import org.enoch.snark.db.repository.PlayerRepository;
 import org.enoch.snark.instance.model.technology.Research;
 import org.enoch.common.type.Technology;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
-import org.enoch.snark.instance.si.module.consumer.gi.TechnologyGIR;
 import org.enoch.snark.instance.si.module.consumer.gi.TechnologyActions;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 import org.enoch.snark.instance.model.to.Resources;
@@ -33,10 +31,6 @@ public class BuildProcessor {
 
     private final ColonyRepository colonyRepository;
     private final PlayerRepository playerRepository;
-
-    public ExecutionIssue execute(Wd wd, BuildCommand command) {
-        return execute(wd.url(), new TechnologyGIR(wd), command);
-    }
 
     public ExecutionIssue execute(GIUrl url, TechnologyActions gir, BuildCommand command) {
         BuildRequirements requirements = command.requirements;

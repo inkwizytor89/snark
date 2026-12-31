@@ -29,7 +29,7 @@ Thread types include:
 
 The database-backed `DatabaseThreadManager` reconciles active thread entities, creates their worker beans, and starts or stops their executors. Each thread loads its definition defaults, then overlays configuration from the module's `main` thread and finally its own `ThreadEntity.configs`; thread-specific values take precedence.
 
-The consumer's ChromeDriver session, lobby pause, and process-level recovery are described in [Instance lifecycle and recovery](Instance%20lifecycle%20and%20recovery.md).
+The consumer's browser session, lobby pause, and process-level recovery are described in [Instance lifecycle and recovery](Instance%20lifecycle%20and%20recovery.md).
 The deterministic worker test harness is described in [Snark system tests](Snark%20system%20tests.md).
 
 ## Configuration system

@@ -373,7 +373,7 @@ class ProcessServiceTest {
         service.start(profile);
 
         assertNotNull(restartHandler.get());
-        restartHandler.get().accept(profile.getId(), "ChromeDriver window is unavailable");
+        restartHandler.get().accept(profile.getId(), "Browser window is unavailable");
         assertEquals("stopping", service.getState(profile.getId()));
 
         service.recoverUnexpectedlyStoppedInstances();

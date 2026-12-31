@@ -7,12 +7,15 @@ import org.enoch.snark.db.repository.CacheEntryRepository;
 import org.enoch.snark.db.repository.ConfigRepository;
 import org.enoch.snark.instance.WorkerLifecycle;
 import org.enoch.snark.instance.si.CommandDeque;
-import org.enoch.snark.instance.si.module.consumer.gi.GISessionFactory;
-import org.enoch.snark.instance.si.module.consumer.gi.Wd;
+import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionAttempt;
+import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionSession;
+import org.enoch.snark.instance.si.module.consumer.gi.playwright.PlaywrightGameSession;
 import org.enoch.snark.instance.si.module.consumer.gi.playwright.PlaywrightSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.enoch.common.type.UrlComponent.OVERVIEW;
@@ -24,22 +27,30 @@ import static org.mockito.Mockito.*;
 
 class ConsumerCommandOutcomeTest {
     private final CommandProcessor processor = mock(CommandProcessor.class);
-    private final Wd wd = mock(Wd.class, CALLS_REAL_METHODS);
+    private final BrowserActionSession actions = mock(BrowserActionSession.class);
+    private final PlaywrightGameSession session = mock(PlaywrightGameSession.class);
+    private final AtomicReference<BrowserActionAttempt> attempt = new AtomicReference<>();
     private final CommandDeque queue = new CommandDeque();
     private final ConsumerThread consumer = new ConsumerThread(processor, mock(CacheEntryRepository.class),
-            mock(WorkerLifecycle.class), mock(ConfigRepository.class), mock(GISessionFactory.class),
+            mock(WorkerLifecycle.class), mock(ConfigRepository.class),
             mock(PlaywrightSessionFactory.class));
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(consumer, "wd", wd);
+        when(session.actions()).thenReturn(actions);
+        when(actions.beginCommand()).thenAnswer(invocation -> {
+            BrowserActionAttempt next = new BrowserActionAttempt();
+            attempt.set(next);
+            return next;
+        });
+        ReflectionTestUtils.setField(consumer, "playwrightSession", session);
         ReflectionTestUtils.setField(consumer, "commandDeque", queue);
     }
 
     @Test
     void failureBeforeActionRemainsEligibleForRetry() {
         var command = new LoadColoniesCommand();
-        when(processor.execute(eq(wd), eq(command))).thenThrow(new IllegalStateException("before click"));
+        when(processor.execute(eq(actions), eq(command))).thenThrow(new IllegalStateException("before click"));
 
         resolve(command);
 
@@ -52,8 +63,8 @@ class ConsumerCommandOutcomeTest {
     void failureAfterActionIsUnknownAndNeverQueuedAgain() {
         var command = new LoadColoniesCommand();
         command.setNext(new OpenPageCommand(OVERVIEW, null));
-        when(processor.execute(eq(wd), eq(command))).thenAnswer(invocation -> {
-            wd.markActionAttempted("fleet dispatch");
+        when(processor.execute(eq(actions), eq(command))).thenAnswer(invocation -> {
+            attempt.get().mark("fleet dispatch");
             throw new IllegalStateException("commit failed");
         });
 
@@ -69,8 +80,8 @@ class ConsumerCommandOutcomeTest {
     @Test
     void returnedFailureAfterPartialActionIsUnknown() {
         var command = new LoadColoniesCommand();
-        when(processor.execute(eq(wd), eq(command))).thenAnswer(invocation -> {
-            wd.markActionAttempted("galaxy espionage");
+        when(processor.execute(eq(actions), eq(command))).thenAnswer(invocation -> {
+            attempt.get().mark("galaxy espionage");
             return RETRY;
         });
 
@@ -84,8 +95,8 @@ class ConsumerCommandOutcomeTest {
     @Test
     void successfulActionIsNotMistakenForAnUnknownFailure() {
         var command = new LoadColoniesCommand();
-        when(processor.execute(eq(wd), eq(command))).thenAnswer(invocation -> {
-            wd.markActionAttempted("fleet recall");
+        when(processor.execute(eq(actions), eq(command))).thenAnswer(invocation -> {
+            attempt.get().mark("fleet recall");
             return NO_ISSUE;
         });
 
@@ -100,11 +111,11 @@ class ConsumerCommandOutcomeTest {
     void actionStateDoesNotLeakIntoNextCommand() {
         var first = new LoadColoniesCommand();
         var second = new LoadColoniesCommand();
-        when(processor.execute(eq(wd), eq(first))).thenAnswer(invocation -> {
-            wd.markActionAttempted("technology upgrade");
+        when(processor.execute(eq(actions), eq(first))).thenAnswer(invocation -> {
+            attempt.get().mark("technology upgrade");
             return NO_ISSUE;
         });
-        when(processor.execute(eq(wd), eq(second))).thenReturn(OTHER);
+        when(processor.execute(eq(actions), eq(second))).thenReturn(OTHER);
 
         resolve(first);
         resolve(second);
@@ -113,17 +124,17 @@ class ConsumerCommandOutcomeTest {
         assertThat(second.getStatus().getStatus()).isEqualTo(FAILED);
         assertThat(second.getStatus().getIssue()).isEqualTo(OTHER);
         assertThat(queue.peek()).containsExactly(second);
-        verify(processor, times(2)).execute(eq(wd), any());
+        verify(processor, times(2)).execute(eq(actions), any());
     }
 
     @Test
     void cleanupFailureAfterActionIsUnknownAndNeverRetried() {
         var command = new LoadColoniesCommand();
-        when(processor.execute(eq(wd), eq(command))).thenAnswer(invocation -> {
-            wd.markActionAttempted("send message");
+        when(processor.execute(eq(actions), eq(command))).thenAnswer(invocation -> {
+            attempt.get().mark("send message");
             return NO_ISSUE;
         });
-        doThrow(new IllegalStateException("cleanup failed")).when(wd).endCommand();
+        doThrow(new IllegalStateException("cleanup failed")).when(actions).endCommand();
 
         resolve(command);
 

@@ -32,8 +32,7 @@ or added to the navigator.
 The colony refresh processor reads through a `ColonyReader` before comparing
 and persisting the result. A read failure leaves stored colonies untouched;
 database failures propagate so the transaction can roll back. The active
-consumer still uses the Selenium reader. A Playwright reader for a game page
-is used when the experimental Playwright backend is selected. Colony refresh
+consumer uses the Playwright reader. Colony refresh
 publishes follow-up commands, invalidates the expression cache and initializes
 the last-visited colony after the database transaction commits. These
 in-memory effects are not durable and cannot be recovered automatically if
@@ -47,29 +46,24 @@ opening a component, refreshing research, reading fleet events, building,
 sending and reading messages, dispatching and recalling fleets, and analyzing
 and spying from a galaxy view. Actions require an action-capable session
 and an active command scope. They record an attempt before the final click.
-`CommandExecution` applies the same retry policy to both session types,
+`CommandExecution` applies the retry policy to the browser session,
 retaining the attempt until the transactional dispatcher returns, including
-commit failures. The consumer can select this path explicitly, but it has not
-been verified in a real browser.
+commit failures. The Playwright path has been exercised in an isolated real
+browser with synthetic pages, not against the actual game.
 Fleet dispatch follows the existing processor's persistence and rejection
 logic; absence of a decision dialog does not prove that the game accepted the
 fleet. Successful clicks do not prove the game accepted an action. Other commands are
-explicitly rejected. Event row parsing
-is shared with Selenium. A failed fleet event read does not replace the
-navigator's event list and is reported as an issue. The default consumer uses
-Selenium; the Playwright backend is experimental. Resource
+explicitly rejected. A failed fleet event read does not replace the
+navigator's event list and is reported as an issue. Resource
 values are parsed together
 before changing a colony, preventing a partial update when a value is
-invalid. The inherited technology-level fallback can still report a missing
-level as zero and requires further review.
+invalid. Missing or invalid technology levels fail the read.
 
 Fleet recall matches outbound events by mission, source and destination,
-including colony type. The previous Selenium comparison used a `Planet` and a
-`PlanetData` directly and therefore did not match; the shared comparison now
-allows Selenium to recall matching fleets as intended. It can match multiple
+including colony type. It can match multiple
 fleets with the same mission and coordinates. A failed event refresh after a
 recall is reported as an unknown action outcome rather than success. The
-Playwright recall flow has not been validated in a real browser.
+Playwright recall flow has been exercised only with a synthetic browser page.
 
 The experimental galaxy analysis checks the selected system inputs and parses
 all 15 positions before changing targets. It adds observed planets and moons
@@ -83,7 +77,7 @@ marker after the click causes an unknown outcome. The marker does not prove
 that a report will arrive. The command's in-memory position map and
 `MessageService` are not rolled back with the database transaction. Safe
 synchronization and reconciliation of removed targets remain open. Selectors,
-marker behavior and snapshot readiness have not been verified in a real browser.
+marker behavior and snapshot readiness have not been verified against the game.
 
 Message processing uses a session-owned reader. It saves the actual report page
 rather than whichever page happened to be open before navigation, skips

@@ -174,7 +174,7 @@ class SnarkWebSocketClientTest {
 
     @Test
     void shouldBuildRestartRequiredEvent() throws Exception {
-        CommandMessage event = client.buildRestartRequiredEvent("ChromeDriver window is unavailable");
+        CommandMessage event = client.buildRestartRequiredEvent("Browser window is unavailable");
 
         assertTrue(event.getId() != null && !event.getId().isBlank());
         assertEquals("event:restart-required", event.getType());
@@ -182,7 +182,7 @@ class SnarkWebSocketClientTest {
         assertEquals("conductor", event.getTo());
         assertEquals(200, event.getStatus());
         JsonNode json = new ObjectMapper().valueToTree(event);
-        assertEquals("ChromeDriver window is unavailable",
+        assertEquals("Browser window is unavailable",
                 json.path("payload").path("reason").asText());
     }
 
