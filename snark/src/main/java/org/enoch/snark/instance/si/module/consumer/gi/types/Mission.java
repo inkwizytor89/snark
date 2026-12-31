@@ -22,6 +22,7 @@ public enum Mission {
     ATTACK("id=missionButton1", 1),
     GROUP_ATTACK("id=missionButton2", 2),
     DESTROY("id=missionButton9", 9),
+    ANOMALY("id=missionButton14", 14),
     LIFE_FORM("LIFE_FORM", 0),
     UNKNOWN("UNKNOWN",0);
 
@@ -82,6 +83,8 @@ public enum Mission {
             return SPY;
         } else if(string.contains(LIFE_FORM.name().toLowerCase()) || string.contains("form")) {
             return LIFE_FORM;
+        } else if(string.contains(ANOMALY.name().toLowerCase()) || string.contains("anomal")) {
+            return ANOMALY;
         } else if(string.contains(GROUP_ATTACK.name().toLowerCase()) || string.contains("atak") || string.contains("group")) {
             return GROUP_ATTACK;
         } else return UNKNOWN;

@@ -11,6 +11,7 @@ import org.enoch.snark.expression.ExpressionService;
 import org.enoch.snark.instance.si.module.AbstractThread;
 import org.enoch.snark.instance.si.module.ThreadBeanFactory;
 import org.enoch.snark.instance.si.module.DatabaseThreadTypeRegistry;
+import org.enoch.snark.instance.si.module.anomaly.AnomalyThread;
 import org.enoch.snark.instance.si.module.update.UpdateThread;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,6 +83,12 @@ class ThreadManagerTest {
         when(threadRepository.findAllWithModule()).thenReturn(List.of());
         manager.synchronizeThreads();
         verify(threadBeanFactory).destroy(secondInstance);
+    }
+
+    @Test
+    void registersAnomalyThreadType() {
+        assertEquals(AnomalyThread.class,
+                new DatabaseThreadTypeRegistry().resolve("anomaly").orElseThrow());
     }
 
     @Test

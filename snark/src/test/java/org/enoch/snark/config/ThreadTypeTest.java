@@ -1,9 +1,11 @@
 package org.enoch.snark.config;
 
 import org.enoch.common.config.ConfigEntry;
+import org.enoch.snark.instance.si.module.anomaly.AnomalyDefinition;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThreadTypeTest {
 
@@ -23,5 +25,11 @@ class ThreadTypeTest {
     void defaultsToFleetForUnknownThreadName() {
         ConfigEntry entry = new ConfigEntry("global", "custom", "source", "");
         assertEquals("fleet", ThreadType.resolve(entry));
+    }
+
+    @Test
+    void includesAnomalyAsAnAvailableThreadWithoutAdditionalConfiguration() {
+        assertTrue(ThreadType.availableTypes().contains(AnomalyDefinition.THREAD_TYPE));
+        assertEquals(0, AnomalyDefinition.threadDefinition().getConfigs().size());
     }
 }

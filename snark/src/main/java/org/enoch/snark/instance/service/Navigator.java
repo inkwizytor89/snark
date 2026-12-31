@@ -38,6 +38,12 @@ public class Navigator {
     @Getter
     @Setter
     private static int expeditionMax = 0;
+    @Getter
+    @Setter
+    private static int anomalyCount = 0;
+    @Getter
+    @Setter
+    private static int anomalyMax = 2;
 
     private List<EventFleet> eventFleetList;
     private LocalDateTime lastUpdate = LocalDateTime.now().minusDays(1L);
@@ -69,6 +75,14 @@ public class Navigator {
 
     public static int getExpeditionFreeSlots() {
         return expeditionMax - expeditionCount;
+    }
+
+    public static boolean isAnomalyFreeSlot() {
+        return getAnomalyFreeSlots() > 0;
+    }
+
+    public static int getAnomalyFreeSlots() {
+        return anomalyMax - anomalyCount;
     }
 
     public List<FleetMovement> pollExpired() {
