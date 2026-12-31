@@ -73,6 +73,7 @@ class PlaywrightBuildCommandTest {
                 .thenThrow(new IllegalStateException("refresh failed"));
         CommandProcessor dispatcher = new CommandProcessor(new BuildProcessor(repository, mock(PlayerRepository.class)),
                 mock(OpenPageProcessor.class), mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class),
+                mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class), mock(RecallProcessor.class), mock(SendMessageToPlayerProcessor.class),
                 mock(UpdateFleetEventsProcessor.class), mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));
         ColonyEntity colony = new ColonyEntity();

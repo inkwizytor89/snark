@@ -31,6 +31,8 @@ public class UpdateThread extends AbstractThread {
     public static final String threadType = "update";
     public static final String REFRESH = "refresh";
     public static final String CHECK_SPY_REPORTS_DURATION = "check_spy_reports_duration";
+    public static final String EMPIRE_LOAD_DURATION = "empire_load_duration";
+    private static final String EMPIRE_LOAD_COMMAND = "update_EmpireLoadCommand";
 
     private final ColonyRepository colonyRepository;
     private final ConfigRepository configRepository;
@@ -40,6 +42,7 @@ public class UpdateThread extends AbstractThread {
 
     private Navigator navigator;
     private List<EventFleet> events;
+    private LocalDateTime lastEmpireLoad = LocalDateTime.now();
 
     @Override
     protected void onStart() {
@@ -49,6 +52,7 @@ public class UpdateThread extends AbstractThread {
                 threadEntity.module.name, "main"));
         config.update(threadEntity.configs);
         navigator = Navigator.getInstance();
+        lastEmpireLoad = LocalDateTime.now();
     }
 
     @Override
@@ -65,6 +69,13 @@ public class UpdateThread extends AbstractThread {
         java.time.Duration duration = new Duration(config.getCheckSpyReportsDuration()).getValue();
         if(MessageService.getInstance().shouldTrigger(duration) && !alreadyWaiting(CHECK_SPY_REPORTS_DURATION)) {
             pushCommand(CHECK_SPY_REPORTS_DURATION, new ReadMessageCommand());
+        }
+
+        java.time.Duration empireDuration = new Duration(config.getEmpireLoadDuration()).getValue();
+        LocalDateTime now = LocalDateTime.now();
+        if (!now.isBefore(lastEmpireLoad.plus(empireDuration)) && !alreadyWaiting(EMPIRE_LOAD_COMMAND)) {
+            refreshCommand(EMPIRE_LOAD_COMMAND, new EmpireLoadCommand().setRunType(QueueRunType.MAJOR));
+            lastEmpireLoad = now;
         }
 
         if (events == null) return;

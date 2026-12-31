@@ -7,6 +7,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import org.enoch.common.type.UrlComponent;
 import org.enoch.snark.action.command.LoadColoniesCommand;
+import org.enoch.snark.action.command.EmpireLoadCommand;
 import org.enoch.snark.action.command.OpenPageCommand;
 import org.enoch.snark.action.command.UpdateHighScoreCommand;
 import org.enoch.snark.action.command.UpdateResearchCommand;
@@ -22,6 +23,7 @@ import org.enoch.snark.db.repository.PlayerRepository;
 import org.enoch.snark.expression.ExpressionService;
 import org.enoch.snark.instance.si.Core;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserReadSession;
+import org.enoch.snark.instance.si.module.consumer.gi.EmpireReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +52,7 @@ class PlaywrightReadCommandTest {
                 mock(GalaxyAnalyzeProcessor.class),
                 new LoadColoniesProcessor(mock(Core.class), colonies, mock(FleetRepository.class),
                         mock(ExpressionService.class)),
+                mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class), mock(RecallProcessor.class),
                 mock(SendMessageToPlayerProcessor.class), mock(UpdateFleetEventsProcessor.class),
                 new UpdateResearchProcessor(players), mock(FleetSendProcessor.class));
@@ -125,7 +128,8 @@ class PlaywrightReadCommandTest {
         UpdateFleetEventsProcessor eventsProcessor = mock(UpdateFleetEventsProcessor.class);
         when(eventsProcessor.execute(any(), any(), any())).thenReturn(ExecutionIssue.NO_ISSUE);
         CommandProcessor dispatcher = new CommandProcessor(mock(BuildProcessor.class), mock(OpenPageProcessor.class),
-                mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), mock(ReadMessageProcessor.class),
+                mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), mock(EmpireProcessor.class),
+                mock(ReadMessageProcessor.class),
                 mock(RecallProcessor.class), mock(SendMessageToPlayerProcessor.class), eventsProcessor,
                 mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));
         BrowserReadSession reader = session.gameReader(game, "http://127.0.0.1/game");
@@ -133,5 +137,24 @@ class PlaywrightReadCommandTest {
 
         assertThat(dispatcher.execute(reader, command)).isEqualTo(ExecutionIssue.NO_ISSUE);
         verify(eventsProcessor).execute(same(reader.url()), same(reader.eventFleets()), same(command));
+    }
+
+    @Test
+    void dispatchesEmpireLoadToProcessorUsingBrowserReadSession() {
+        EmpireProcessor empireProcessor = mock(EmpireProcessor.class);
+        EmpireReader empireReader = mock(EmpireReader.class);
+        BrowserReadSession reader = mock(BrowserReadSession.class);
+        EmpireLoadCommand command = new EmpireLoadCommand();
+        when(reader.empire()).thenReturn(empireReader);
+        when(empireProcessor.execute(empireReader, command)).thenReturn(ExecutionIssue.NO_ISSUE);
+        CommandProcessor dispatcher = new CommandProcessor(mock(BuildProcessor.class), mock(OpenPageProcessor.class),
+                mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), empireProcessor,
+                mock(ReadMessageProcessor.class), mock(RecallProcessor.class),
+                mock(SendMessageToPlayerProcessor.class), mock(UpdateFleetEventsProcessor.class),
+                mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));
+
+        assertThat(dispatcher.execute(reader, command)).isEqualTo(ExecutionIssue.NO_ISSUE);
+
+        verify(empireProcessor).execute(empireReader, command);
     }
 }

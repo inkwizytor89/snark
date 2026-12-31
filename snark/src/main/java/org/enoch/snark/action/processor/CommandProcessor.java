@@ -20,6 +20,7 @@ public class CommandProcessor {
     private final OpenPageProcessor openPageProcessor;
     private final GalaxyAnalyzeProcessor galaxyAnalyzeProcessor;
     private final LoadColoniesProcessor loadColoniesProcessor;
+    private final EmpireProcessor empireProcessor;
     private final ReadMessageProcessor readMessageProcessor;
     private final RecallProcessor recallProcessor;
     private final SendMessageToPlayerProcessor sendMessageToPlayerProcessor;
@@ -33,6 +34,7 @@ public class CommandProcessor {
         return switch (command) {
             case OpenPageCommand open -> openPageProcessor.execute(session.url(), open);
             case LoadColoniesCommand load -> loadColoniesProcessor.execute(session.colonies(), load);
+            case EmpireLoadCommand empire -> empireProcessor.execute(session.empire(), empire);
             case UpdateResearchCommand research -> updateResearchProcessor.execute(session.url(), research);
             case UpdateFleetEventsCommand events -> updateFleetEventsProcessor.execute(session.url(), session.eventFleets(), events);
             case ReadMessageCommand messages -> readMessageProcessor.execute(session.url(), session.messageReader());

@@ -20,7 +20,8 @@ class UpdateDefinitionTest {
 
         config.update(List.of(
                 new ConfigEntity(mainThread, UpdateThread.REFRESH, "20M"),
-                new ConfigEntity(mainThread, UpdateThread.CHECK_SPY_REPORTS_DURATION, "5M")
+                new ConfigEntity(mainThread, UpdateThread.CHECK_SPY_REPORTS_DURATION, "5M"),
+                new ConfigEntity(mainThread, UpdateThread.EMPIRE_LOAD_DURATION, "45M")
         ));
         config.update(List.of(
                 new ConfigEntity(updateThread, UpdateThread.REFRESH, "8M")
@@ -28,5 +29,7 @@ class UpdateDefinitionTest {
 
         assertEquals("8M", config.getRefresh());
         assertEquals("5M", config.getCheckSpyReportsDuration());
+        assertEquals("45M", config.getEmpireLoadDuration());
+        assertEquals("30M", new UpdateDefinition().getEmpireLoadDuration());
     }
 }

@@ -1,6 +1,7 @@
 package org.enoch.snark.st.thread;
 
 import org.enoch.snark.action.command.status.ExecutionStatus;
+import org.enoch.snark.action.command.EmpireLoadCommand;
 import org.enoch.snark.db.entity.ColonyEntity;
 import org.enoch.snark.instance.model.to.EventFleet;
 import org.enoch.snark.instance.model.types.ColonyType;
@@ -37,6 +38,18 @@ class UpdateThreadSystemTest extends ThreadSystemTest {
         UpdateThread worker = worker(UpdateThread.class, "update", "-1", Map.of());
         step(worker);
         assertThat(queued()).isEmpty();
+    }
+
+    @Test
+    void configuredEmpireLoadQueuesOnlyOneCommandWhileWaiting() {
+        UpdateThread worker = worker(UpdateThread.class, "update", "-1",
+                Map.of(UpdateThread.EMPIRE_LOAD_DURATION, "0S"));
+
+        step(worker);
+        assertThat(queued()).filteredOn(EmpireLoadCommand.class::isInstance).hasSize(1);
+
+        step(worker);
+        assertThat(queued()).filteredOn(EmpireLoadCommand.class::isInstance).hasSize(1);
     }
 
     @Test

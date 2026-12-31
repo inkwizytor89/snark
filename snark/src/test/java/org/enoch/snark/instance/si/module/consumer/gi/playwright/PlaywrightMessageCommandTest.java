@@ -46,6 +46,7 @@ class PlaywrightMessageCommandTest {
     private CommandProcessor dispatcher() {
         return new CommandProcessor(mock(BuildProcessor.class), mock(OpenPageProcessor.class),
                 mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class),
+                mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class), mock(RecallProcessor.class),
                 new SendMessageToPlayerProcessor(), mock(UpdateFleetEventsProcessor.class),
                 mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));

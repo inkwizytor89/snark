@@ -9,6 +9,7 @@ import org.enoch.snark.instance.si.module.consumer.gi.BrowserReadSession;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionAttempt;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionSession;
 import org.enoch.snark.instance.si.module.consumer.gi.ColonyReader;
+import org.enoch.snark.instance.si.module.consumer.gi.EmpireReader;
 import org.enoch.snark.instance.si.module.consumer.gi.EventFleetReader;
 import org.enoch.snark.instance.si.module.consumer.gi.MessageActions;
 import org.enoch.snark.instance.si.module.consumer.gi.MessageReader;
@@ -61,6 +62,7 @@ final class PlaywrightSession implements AutoCloseable {
     BrowserReadSession gameReader(Page gamePage, String baseUrl) {
         GIUrl url = gameUrl(gamePage, baseUrl);
         ColonyReader colonies = new PlaywrightColonyReader(this, gamePage);
+        EmpireReader empire = new PlaywrightEmpireReader(this, gamePage, baseUrl);
         EventFleetReader events = new PlaywrightEventFleetReader(this, gamePage);
         MessageReader messages = new PlaywrightMessageReader(this, gamePage, baseUrl);
         HighScoreReader highScores = new PlaywrightHighScoreReader(this, gamePage, url);
@@ -73,6 +75,11 @@ final class PlaywrightSession implements AutoCloseable {
             @Override
             public ColonyReader colonies() {
                 return colonies;
+            }
+
+            @Override
+            public EmpireReader empire() {
+                return empire;
             }
 
             @Override
@@ -159,6 +166,11 @@ final class PlaywrightSession implements AutoCloseable {
             @Override
             public ColonyReader colonies() {
                 return reader.colonies();
+            }
+
+            @Override
+            public EmpireReader empire() {
+                return reader.empire();
             }
 
             @Override

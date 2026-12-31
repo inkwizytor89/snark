@@ -14,12 +14,14 @@ public class UpdateDefinition implements ThreadConfig {
 
     private String refresh;
     private String checkSpyReportsDuration;
+    private String empireLoadDuration;
 
     public UpdateDefinition() {
         for (ConfigDefinition config : threadDefinition().getConfigs()) {
             switch (config.getKey()) {
                 case UpdateThread.REFRESH -> refresh = config.getValue();
                 case UpdateThread.CHECK_SPY_REPORTS_DURATION -> checkSpyReportsDuration = config.getValue();
+                case UpdateThread.EMPIRE_LOAD_DURATION -> empireLoadDuration = config.getValue();
                 default -> {
                 }
             }
@@ -31,6 +33,7 @@ public class UpdateDefinition implements ThreadConfig {
             switch (config.key) {
                 case UpdateThread.REFRESH -> refresh = config.value;
                 case UpdateThread.CHECK_SPY_REPORTS_DURATION -> checkSpyReportsDuration = config.value;
+                case UpdateThread.EMPIRE_LOAD_DURATION -> empireLoadDuration = config.value;
                 default -> {
                 }
             }
@@ -44,6 +47,9 @@ public class UpdateDefinition implements ThreadConfig {
         configs.add(new ConfigDefinition(
                 UpdateThread.CHECK_SPY_REPORTS_DURATION, "2M", false,
                 "Interval between checks for new spy reports and message processing."));
+        configs.add(new ConfigDefinition(
+                UpdateThread.EMPIRE_LOAD_DURATION, "30M", false,
+                "Interval between full planet and moon empire refreshes."));
         return new ThreadDefinition(UpdateThread.threadType, UpdateThread.threadType,
                 "Refreshes navigator, colony, and message state so other threads operate on a current view of the game.",
                 configs);
@@ -57,6 +63,7 @@ public class UpdateDefinition implements ThreadConfig {
             String value = switch (config.getKey()) {
                 case UpdateThread.REFRESH -> refresh;
                 case UpdateThread.CHECK_SPY_REPORTS_DURATION -> checkSpyReportsDuration;
+                case UpdateThread.EMPIRE_LOAD_DURATION -> empireLoadDuration;
                 default -> config.getValue();
             };
             configs.add(new ConfigDefinition(

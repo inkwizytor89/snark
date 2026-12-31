@@ -191,7 +191,8 @@ class PlaywrightFleetActionsTest {
                 any(FleetActions.class), any(SendCommand.class))).thenAnswer(invocation ->
                 invocation.getArgument(1, FleetActions.class).sendFleet(fleet));
         CommandProcessor dispatcher = new CommandProcessor(mock(BuildProcessor.class), mock(OpenPageProcessor.class),
-                mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), mock(ReadMessageProcessor.class),
+                mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), mock(EmpireProcessor.class),
+                mock(ReadMessageProcessor.class),
                 mock(RecallProcessor.class), mock(SendMessageToPlayerProcessor.class),
                 mock(UpdateFleetEventsProcessor.class), mock(UpdateResearchProcessor.class), processor);
         FleetSendCommand command = new FleetSendCommand();

@@ -77,6 +77,7 @@ Keep comments clear, brief, and factual. Do not mix English and Polish in projec
 - Keep architectural decisions explicit in code and documentation.
 - Do not add unnecessary modules or duplicated logic.
 - When the project evolves, maintain the separation of responsibilities between `common`, `conductor`, and `snark`.
+- The Git-ignored `workspace` directory may contain local environment settings. Check `workspace/environment.properties` for the configured Java installation before running builds; do not commit machine-specific workspace settings.
 
 ## File size rule
 

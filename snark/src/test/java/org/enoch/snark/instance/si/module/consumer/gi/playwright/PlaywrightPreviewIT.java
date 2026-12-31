@@ -132,6 +132,7 @@ class PlaywrightPreviewIT {
             CommandProcessor dispatcher = new CommandProcessor(new BuildProcessor(colonies, players),
                     new OpenPageProcessor(colonies), new GalaxyAnalyzeProcessor(players, targets, galaxies),
                     new LoadColoniesProcessor(core, colonies, fleets, expressions),
+                    mock(EmpireProcessor.class),
                     new ReadMessageProcessor(core, colonies, targets, players, messages),
                     new RecallProcessor(eventsProcessor, colonies),
                     new SendMessageToPlayerProcessor(), eventsProcessor,
