@@ -18,6 +18,8 @@ import org.enoch.snark.instance.si.module.consumer.gi.FleetActions;
 import org.enoch.snark.instance.si.module.consumer.gi.FleetRecall;
 import org.enoch.snark.instance.si.module.consumer.gi.GalaxyOperations;
 import org.enoch.snark.instance.si.module.consumer.gi.TechnologyActions;
+import org.enoch.snark.instance.si.module.consumer.gi.AnomalyReader;
+import org.enoch.snark.instance.si.module.consumer.gi.AnomalyActions;
 import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
 
 final class PlaywrightSession implements AutoCloseable {
@@ -66,6 +68,7 @@ final class PlaywrightSession implements AutoCloseable {
         EventFleetReader events = new PlaywrightEventFleetReader(this, gamePage);
         MessageReader messages = new PlaywrightMessageReader(this, gamePage, baseUrl);
         HighScoreReader highScores = new PlaywrightHighScoreReader(this, gamePage, url);
+        AnomalyReader anomalies = new PlaywrightAnomalyReader(this, gamePage);
         return new BrowserReadSession() {
             @Override
             public GIUrl url() {
@@ -96,6 +99,11 @@ final class PlaywrightSession implements AutoCloseable {
             public HighScoreReader highScores() {
                 return highScores;
             }
+
+            @Override
+            public AnomalyReader anomalies() {
+                return anomalies;
+            }
         };
     }
 
@@ -106,6 +114,7 @@ final class PlaywrightSession implements AutoCloseable {
         FleetActions fleets = new PlaywrightFleetActions(this, gamePage);
         FleetRecall recalls = new PlaywrightFleetRecall(this, new PlaywrightEventFleetReader(this, gamePage), gamePage);
         GalaxyOperations galaxy = new PlaywrightGalaxyOperations(this, gamePage);
+        AnomalyActions anomalyActions = new PlaywrightAnomalyActions(this, gamePage);
         return new BrowserActionSession() {
             @Override
             public BrowserActionAttempt beginCommand() {
@@ -159,6 +168,12 @@ final class PlaywrightSession implements AutoCloseable {
             }
 
             @Override
+            public AnomalyActions anomalyActions() {
+                requireActiveCommand();
+                return anomalyActions;
+            }
+
+            @Override
             public GIUrl url() {
                 return reader.url();
             }
@@ -186,6 +201,11 @@ final class PlaywrightSession implements AutoCloseable {
             @Override
             public HighScoreReader highScores() {
                 return reader.highScores();
+            }
+
+            @Override
+            public AnomalyReader anomalies() {
+                return reader.anomalies();
             }
         };
     }

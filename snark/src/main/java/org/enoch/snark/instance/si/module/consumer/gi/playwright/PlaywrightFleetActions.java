@@ -60,6 +60,16 @@ final class PlaywrightFleetActions implements FleetActions {
     }
 
     @Override
+    public boolean hasSelectedShips(ShipsMap ships) {
+        requirePage();
+        for (Map.Entry<Ship, Long> entry : ships.entrySet()) {
+            Locator input = game.locator("input[name='" + entry.getKey().name() + "']");
+            if (!input.isEnabled() || !entry.getValue().toString().equals(input.inputValue())) return false;
+        }
+        return true;
+    }
+
+    @Override
     public void next() {
         requirePage();
         game.locator("#fleet1 .planet-header").click();

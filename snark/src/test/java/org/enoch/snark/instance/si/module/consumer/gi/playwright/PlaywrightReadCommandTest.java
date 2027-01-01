@@ -55,7 +55,8 @@ class PlaywrightReadCommandTest {
                 mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class), mock(RecallProcessor.class),
                 mock(SendMessageToPlayerProcessor.class), mock(UpdateFleetEventsProcessor.class),
-                new UpdateResearchProcessor(players), mock(FleetSendProcessor.class));
+                new UpdateResearchProcessor(players), mock(FleetSendProcessor.class), mock(UpdateAnomalyStatusProcessor.class),
+                mock(PrepareAnomalyProcessor.class));
     }
 
     @Test
@@ -131,7 +132,8 @@ class PlaywrightReadCommandTest {
                 mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class),
                 mock(RecallProcessor.class), mock(SendMessageToPlayerProcessor.class), eventsProcessor,
-                mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));
+                mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class), mock(UpdateAnomalyStatusProcessor.class),
+                mock(PrepareAnomalyProcessor.class));
         BrowserReadSession reader = session.gameReader(game, "http://127.0.0.1/game");
         UpdateFleetEventsCommand command = new UpdateFleetEventsCommand();
 
@@ -151,7 +153,8 @@ class PlaywrightReadCommandTest {
                 mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), empireProcessor,
                 mock(ReadMessageProcessor.class), mock(RecallProcessor.class),
                 mock(SendMessageToPlayerProcessor.class), mock(UpdateFleetEventsProcessor.class),
-                mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));
+                mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class), mock(UpdateAnomalyStatusProcessor.class),
+                mock(PrepareAnomalyProcessor.class));
 
         assertThat(dispatcher.execute(reader, command)).isEqualTo(ExecutionIssue.NO_ISSUE);
 

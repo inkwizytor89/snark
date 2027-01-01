@@ -93,6 +93,37 @@ class ConsumerCommandOutcomeTest {
     }
 
     @Test
+    void reportsBothFirstAndLastActionsWhenDiscoveryFailsAfterScanning() {
+        var command = new LoadColoniesCommand();
+        when(processor.execute(eq(actions), eq(command))).thenAnswer(invocation -> {
+            attempt.get().mark("anomaly scan");
+            attempt.get().mark("anomaly discovery");
+            throw new IllegalStateException("discovery response missing");
+        });
+
+        resolve(command);
+
+        assertThat(command.getStatus().getStatus()).isEqualTo(CRASHED);
+        assertThat(command.getStatus().getIssue()).isEqualTo(ACTION_OUTCOME_UNKNOWN);
+        assertThat(command.getStatus().getReason()).contains("anomaly scan", "anomaly discovery");
+        assertThat(queue.peek()).isEmpty();
+    }
+
+    @Test
+    void explicitlyUnknownOutcomeIsNeverRetriedEvenWithoutAnAttemptMarker() {
+        var command = new LoadColoniesCommand();
+        when(processor.execute(eq(actions), eq(command))).thenReturn(ACTION_OUTCOME_UNKNOWN);
+        doThrow(new IllegalStateException("cleanup failed")).when(actions).endCommand();
+
+        resolve(command);
+
+        assertThat(command.getStatus().getStatus()).isEqualTo(CRASHED);
+        assertThat(command.getStatus().getIssue()).isEqualTo(ACTION_OUTCOME_UNKNOWN);
+        assertThat(command.getStatus().getReason()).contains("processor reported an unknown outcome");
+        assertThat(queue.peek()).isEmpty();
+    }
+
+    @Test
     void successfulActionIsNotMistakenForAnUnknownFailure() {
         var command = new LoadColoniesCommand();
         when(processor.execute(eq(actions), eq(command))).thenAnswer(invocation -> {

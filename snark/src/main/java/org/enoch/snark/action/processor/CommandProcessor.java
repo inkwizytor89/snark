@@ -6,6 +6,8 @@ import org.enoch.snark.action.command.*;
 import org.enoch.snark.action.command.status.ExecutionIssue;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserReadSession;
 import org.enoch.snark.instance.si.module.consumer.gi.BrowserActionSession;
+import org.enoch.snark.instance.si.module.consumer.gi.types.GIUrl;
+import org.enoch.snark.instance.si.module.consumer.gi.types.Mission;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +29,8 @@ public class CommandProcessor {
     private final UpdateFleetEventsProcessor updateFleetEventsProcessor;
     private final UpdateResearchProcessor updateResearchProcessor;
     private final FleetSendProcessor fleetSendProcessor;
+    private final UpdateAnomalyStatusProcessor updateAnomalyStatusProcessor;
+    private final PrepareAnomalyProcessor prepareAnomalyProcessor;
 
     @Transactional
     public ExecutionIssue execute(BrowserReadSession session, AbstractCommand command) {
@@ -37,7 +41,15 @@ public class CommandProcessor {
             case EmpireLoadCommand empire -> empireProcessor.execute(session.empire(), empire);
             case UpdateResearchCommand research -> updateResearchProcessor.execute(session.url(), research);
             case UpdateFleetEventsCommand events -> updateFleetEventsProcessor.execute(session.url(), session.eventFleets(), events);
+            case UpdateAnomalyStatusCommand anomaly -> updateAnomalyStatusProcessor.execute(session.url(), session.anomalies(), anomaly);
             case ReadMessageCommand messages -> readMessageProcessor.execute(session.url(), session.messageReader());
+            case PrepareAnomalyCommand anomaly -> {
+                if (!(session instanceof BrowserActionSession actions)) {
+                    throw new UnsupportedOperationException("Anomaly command requires an action-capable browser session");
+                }
+                actions.requireActiveCommand();
+                yield prepareAnomalyProcessor.execute(actions.url(), actions.anomalies(), actions.anomalyActions(), anomaly);
+            }
             case BuildCommand build -> {
                 if (!(session instanceof BrowserActionSession actions)) {
                     throw new UnsupportedOperationException("Build command requires an action-capable browser session");
@@ -57,6 +69,15 @@ public class CommandProcessor {
                     throw new UnsupportedOperationException("Fleet command requires an action-capable browser session");
                 }
                 actions.requireActiveCommand();
+                if (fleet instanceof AnomalyFleetSendCommand anomaly) {
+                    if (anomaly.getMission() != Mission.ANOMALY
+                            || anomaly.getSource() == null || anomaly.getTarget() == null) {
+                        throw new IllegalArgumentException("Invalid anomaly fleet command");
+                    }
+                    actions.url().openOrion(anomaly.getSource(), GIUrl.OrionTab.MISSIONS);
+                    actions.anomalies().requireUndispatchedMission(anomaly.getSource(),
+                            anomaly.getAnomalyMissionId(), anomaly.getTarget().getPlanet());
+                }
                 yield fleetSendProcessor.execute(actions.url(), actions.fleets(), fleet);
             }
             case RecallCommand recall -> {

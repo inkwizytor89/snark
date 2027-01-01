@@ -2,6 +2,7 @@ package org.enoch.snark.action.processor;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.enoch.snark.action.command.AnomalyFleetSendCommand;
 import org.enoch.snark.action.command.OpenPageCommand;
 import org.enoch.snark.action.command.SendCommand;
 import org.enoch.snark.action.command.status.ExecutionIssue;
@@ -65,6 +66,10 @@ public class FleetSendProcessor {
     public ExecutionIssue execute(GIUrl url, FleetActions gir, SendCommand command) {
         openSendFleetView(url, command);
         if(!isValidated(command)) {
+            if (command instanceof AnomalyFleetSendCommand) {
+                command.getStatus().setFailed(CONDITION_WONT_FIT);
+                return CONDITION_WONT_FIT;
+            }
             command.getStatus().setSuccess();
             command.getStatus().setIssue(CONDITION_WONT_FIT);
             return NO_ISSUE;
@@ -75,7 +80,16 @@ public class FleetSendProcessor {
         } else {
             shipsMap = shipService.fromExpressionToValues(command.getShipsMap(), command.createFleetContext());
         }
+        if (command instanceof AnomalyFleetSendCommand
+                && (shipsMap == null || !command.getShipsMap().entrySet().equals(shipsMap.entrySet()))) {
+            return rejectAnomalyShips(command, "Configured anomaly ships are not available");
+        }
         ShipsMap takenShipMap = gir.selectShips(shipsMap);
+        if (command instanceof AnomalyFleetSendCommand
+                && (takenShipMap == null || !shipsMap.entrySet().equals(takenShipMap.entrySet())
+                || !gir.hasSelectedShips(shipsMap))) {
+            return rejectAnomalyShips(command, "Selected anomaly ships do not match the configured fleet");
+        }
         gir.next();
         gir.setSpeed(command.getSpeed());
         gir.fixDoNotWorkingDefaults(command);
@@ -92,7 +106,7 @@ public class FleetSendProcessor {
 
         ExecutionIssue executionIssue = gir.sendFleet(fleet);
         if (!NO_ISSUE.equals(executionIssue)) {
-            if (TO_WEAK_PLAYER.equals(executionIssue)) {
+            if (TO_WEAK_PLAYER.equals(executionIssue) && !(command instanceof AnomalyFleetSendCommand)) {
                 TargetEntity target = targetRepository.byPlanet(command.getTarget().getPlanet());
                 if (target != null) {
                     PlayerEntity player = target.player;
@@ -108,6 +122,10 @@ public class FleetSendProcessor {
             }
             command.getStatus().setFailed(executionIssue);
             return executionIssue;
+        }
+
+        if (command instanceof AnomalyFleetSendCommand) {
+            return ACTION_OUTCOME_UNKNOWN;
         }
 
         fleetRepository.save(fleet);
@@ -141,6 +159,13 @@ public class FleetSendProcessor {
 
         command.getStatus().setSuccess();
         return NO_ISSUE;
+    }
+
+    private ExecutionIssue rejectAnomalyShips(SendCommand command, String reason) {
+        command.getStatus().setFailed(CONDITION_WONT_FIT);
+        command.getStatus().setReason(reason);
+        System.err.println(command.hash() + ": " + reason);
+        return CONDITION_WONT_FIT;
     }
 
     @Transactional

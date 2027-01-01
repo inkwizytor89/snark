@@ -16,6 +16,7 @@ public class UrlBuilder {
     static final String TYPE_PARAM = "type";
     static final String MISSION_PARAM = "mission";
     static final String SITE_PARAM = "site";
+    static final String TAB_PARAM = "tab";
 
     private final String baseUrl;
     private final UrlPage page;

@@ -20,6 +20,8 @@ command is marked `CRASHED` with `ACTION_OUTCOME_UNKNOWN` and is not placed
 back on the consumer's retry queue. A failure before an action remains eligible
 for the existing retry policy. This is conservative: a failed click or a partial
 batch may not have changed the game, but the consumer cannot safely assume that.
+For commands that attempt multiple differently named actions, the failure reason
+reports both the first and the most recent attempt.
 Follow-up actions are scheduled only after a successful processor return.
 
 This tracking is in memory and applies only to the current command. It does not
@@ -52,7 +54,9 @@ commit failures. The Playwright path has been exercised in an isolated real
 browser with synthetic pages, not against the actual game.
 Fleet dispatch follows the existing processor's persistence and rejection
 logic; absence of a decision dialog does not prove that the game accepted the
-fleet. Successful clicks do not prove the game accepted an action. Other commands are
+fleet. Anomaly fleet attempts are not recorded as successful outgoing fleets
+without confirmed acceptance; see [Anomaly thread](../domain/thread/anomaly.md).
+Successful clicks do not prove the game accepted an action. Other commands are
 explicitly rejected. A failed fleet event read does not replace the
 navigator's event list and is reported as an issue. Resource
 values are parsed together
@@ -104,6 +108,9 @@ but remain in-memory effects and are not durable across process failure.
 | `RecallCommand` | `RecallProcessor` | Fleet recall flow |
 | `SendMessageToPlayerCommand` | `SendMessageToPlayerProcessor` | Message sending flow |
 | `UpdateFleetEventsCommand` | `UpdateFleetEventsProcessor` | Fleet event refresh flow |
+| `UpdateAnomalyStatusCommand` | `UpdateAnomalyStatusProcessor` | Reads anomaly mission slot counts |
+| `PrepareAnomalyCommand` | `PrepareAnomalyProcessor` | Scans and discovers one mission |
+| `AnomalyFleetSendCommand` | `FleetSendProcessor` | Preflights the anomaly mission before the existing fleet flow |
 | `UpdateResearchCommand` | `UpdateResearchProcessor` | Research refresh flow |
 
 `UpdateHighScoreCommand` is also an `AbstractCommand`, but it is not routed

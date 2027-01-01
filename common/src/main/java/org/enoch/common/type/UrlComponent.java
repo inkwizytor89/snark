@@ -10,5 +10,6 @@ public enum UrlComponent {
     SHIPYARD,
     DEFENSES,
     FLEETDISPATCH,
-    GALAXY;
+    GALAXY,
+    ORION;
 }

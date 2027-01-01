@@ -37,3 +37,6 @@ limited to the number of that ship available at the source (after applying
 ## Fleet commands
 
 [`FleetSendCommand`](../../snark/src/main/java/org/enoch/snark/action/command/FleetSendCommand.java) describes a fleet dispatch request. [`FleetSendProcessor`](../../snark/src/main/java/org/enoch/snark/action/processor/FleetSendProcessor.java) validates the request, converts the ship selection, persists the fleet, and starts the dispatch flow.
+Anomaly dispatches are an exception: a click alone does not confirm acceptance,
+so no outgoing fleet is persisted until a reliable reconciliation mechanism is
+available. See [Anomaly thread](thread/anomaly.md).

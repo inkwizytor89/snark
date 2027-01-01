@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 
 public interface FleetActions {
     ShipsMap selectShips(ShipsMap ships);
+    boolean hasSelectedShips(ShipsMap ships);
     void next();
     void setSpeed(Long speed);
     void fixDoNotWorkingDefaults(SendCommand command);

@@ -41,13 +41,29 @@ public class GIUrl {
         openUrl(new UrlBuilder(baseUrl(), HIGHSCORE).param(SITE_PARAM, site).get());
     }
 
+    public void openOrion(ColonyEntity source, OrionTab tab) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(tab, "tab");
+        if (source.cp == null) {
+            throw new IllegalArgumentException("Orion source colony has no cp");
+        }
+        openUrl(new UrlBuilder(baseUrl(), ORION)
+                .param(CP_PARAM, source.cp)
+                .param(TAB_PARAM, tab.name().toLowerCase(java.util.Locale.ROOT))
+                .get());
+    }
+
+    public enum OrionTab {
+        MISSIONS, SCANNER
+    }
+
     public ColonyEntity openSendFleetView(ColonyEntity source, Planet target, Mission mission) {
         openUrl(new UrlBuilder(baseUrl(), FLEETDISPATCH)
                 .param(CP_PARAM, source.cp)
                 .param(GALAXY_PARAM, target.galaxy)
                 .param(SYSTEM_PARAM, target.system)
                 .param(POSITION_PARAM, target.position)
-                .param(TYPE_PARAM, generateTargetType(target.type))
+                .param(TYPE_PARAM, mission == Mission.ANOMALY ? "4" : generateTargetType(target.type))
                 .param(MISSION_PARAM, mission.getValue())
                 .get());
 

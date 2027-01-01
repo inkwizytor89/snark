@@ -49,7 +49,8 @@ class PlaywrightMessageCommandTest {
                 mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class), mock(RecallProcessor.class),
                 new SendMessageToPlayerProcessor(), mock(UpdateFleetEventsProcessor.class),
-                mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));
+                mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class), mock(UpdateAnomalyStatusProcessor.class),
+                mock(PrepareAnomalyProcessor.class));
     }
 
     @Test

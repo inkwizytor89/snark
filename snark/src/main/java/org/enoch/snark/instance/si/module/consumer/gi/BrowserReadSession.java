@@ -9,4 +9,5 @@ public interface BrowserReadSession {
     EventFleetReader eventFleets();
     MessageReader messageReader();
     HighScoreReader highScores();
+    AnomalyReader anomalies();
 }

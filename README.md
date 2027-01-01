@@ -103,3 +103,5 @@ Domain behavior and configuration are described in [doc/domain](doc/domain);
 system design and runtime behavior are in [doc/architecture](doc/architecture).
 The [consumer guide](doc/domain/thread/consumer.md) describes the Playwright
 setup, browser options and current limitations in detail.
+The [anomaly guide](doc/domain/thread/anomaly.md) describes the current
+dispatch workflow and its reconciliation limitations.

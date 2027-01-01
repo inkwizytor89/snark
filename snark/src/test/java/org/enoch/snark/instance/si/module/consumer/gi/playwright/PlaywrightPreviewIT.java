@@ -137,7 +137,8 @@ class PlaywrightPreviewIT {
                     new RecallProcessor(eventsProcessor, colonies),
                     new SendMessageToPlayerProcessor(), eventsProcessor,
                     new UpdateResearchProcessor(players), new FleetSendProcessor(mock(ConditionChecker.class),
-                    targets, players, fleets, colonies, mock(ShipService.class), core));
+                    targets, players, fleets, colonies, mock(ShipService.class), core),
+                    mock(UpdateAnomalyStatusProcessor.class), mock(PrepareAnomalyProcessor.class));
             CacheEntryRepository cache = mock(CacheEntryRepository.class);
             ConsumerThread consumer = new ConsumerThread(dispatcher, cache, lifecycle, configs,
                     factory);

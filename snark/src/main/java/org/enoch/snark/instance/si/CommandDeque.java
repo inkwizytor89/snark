@@ -36,6 +36,13 @@ public class CommandDeque {
         pushToAction(command);
     }
 
+    public synchronized boolean pushIfIdle(AbstractCommand command) {
+        Objects.requireNonNull(command, "command");
+        if (!isEmpty()) return false;
+        pushToAction(command);
+        return true;
+    }
+
     public synchronized void pushFailed(AbstractCommand command) {
         long secondsToDelay = (command.getStatus().getFailed() + 3) * 10L;
         waiting.put(LocalDateTime.now().plusSeconds(secondsToDelay), command);
@@ -93,7 +100,7 @@ public class CommandDeque {
         return !deque.isEmpty() && (isFleetFreeSlot || !(deque.peekFirst() instanceof SendCommand));
     }
 
-    public void release() {
+    public synchronized void release() {
         actualProcessedCommand = null;
     }
 

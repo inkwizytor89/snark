@@ -4,6 +4,7 @@ import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ListMultimap;
 import org.enoch.snark.action.command.AbstractCommand;
 import org.enoch.snark.action.command.status.ExecutionStatus;
+import org.enoch.snark.instance.si.Core;
 
 import java.util.*;
 
@@ -60,6 +61,27 @@ public class CommandContainer {
     public synchronized void pushCommand(String key, AbstractCommand command) {
         if (command == null) return;
         putCommandChain(key, command);
+    }
+
+    public synchronized boolean pushIfIdle(Core core, AbstractCommand command) {
+        Objects.requireNonNull(core, "core");
+        Objects.requireNonNull(command, "command");
+        if (command.isFollowingAction()) {
+            throw new IllegalArgumentException("Idle enqueue supports only a single command");
+        }
+        updateMap(IN_PROGRESS);
+        if (anyNotProcessed()) return false;
+        String key = Objects.requireNonNull(command.hash(), "command hash");
+        keySet.add(key);
+        inProgressMap.put(key, command);
+        if (!core.pushIfIdle(command)) {
+            inProgressMap.remove(key, command);
+            if (!successMap.containsKey(key) && !crashMap.containsKey(key)) keySet.remove(key);
+            return false;
+        }
+        successMap.removeAll(key);
+        crashMap.removeAll(key);
+        return true;
     }
 
     private void putCommandChain(String key, AbstractCommand command) {

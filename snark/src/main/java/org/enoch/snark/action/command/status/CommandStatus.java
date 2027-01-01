@@ -6,7 +6,7 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public class CommandStatus {
-    private ExecutionStatus status;
+    private volatile ExecutionStatus status;
     private ExecutionIssue issue;
     private String reason;
     private int failed;

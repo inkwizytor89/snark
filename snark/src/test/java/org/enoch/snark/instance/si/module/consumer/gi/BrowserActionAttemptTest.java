@@ -13,8 +13,10 @@ class BrowserActionAttemptTest {
         first.mark("fleet dispatch");
         first.mark("fleet recall");
         assertThat(first.action()).isEqualTo("fleet dispatch");
+        assertThat(first.latestAction()).isEqualTo("fleet recall");
         BrowserActionAttempt second = new BrowserActionAttempt();
         assertThat(second.wasAttempted()).isFalse();
+        assertThat(second.latestAction()).isNull();
     }
 
 }

@@ -31,12 +31,13 @@ public final class CommandExecution {
         command.getStatus().setStatus(IN_PROGRESS);
         command.getStatus().setReason(null);
         ExecutionIssue executionIssue = OTHER;
+        boolean completed = false;
         try {
             executionIssue = execute.get();
-            if (NO_ISSUE.equals(executionIssue)) {
-                command.getStatus().setSuccess();
-            } else {
+            if (!NO_ISSUE.equals(executionIssue)) {
                 command.getStatus().setFailed(executionIssue);
+            } else {
+                completed = true;
             }
         } catch (FleetIsCurrentlyInCombatException e) {
             command.getStatus().setFailed(FLEET_IN_COMBAT);
@@ -51,10 +52,12 @@ public final class CommandExecution {
                 System.err.println("Failed to finish browser command: " + e.getMessage());
                 e.printStackTrace();
                 command.getStatus().setFailed(OTHER);
+                completed = false;
             }
         }
 
         CommandStatus status = command.getStatus();
+        if (completed) status.setSuccess();
         if (SUCCESS.equals(status.getStatus())) {
             if (command.isFollowingAction()) {
                 try {
@@ -67,11 +70,17 @@ public final class CommandExecution {
             return;
         }
 
-        if (attempt.wasAttempted()) {
+        if (attempt.wasAttempted() || ACTION_OUTCOME_UNKNOWN.equals(executionIssue)) {
             status.failed();
             status.setIssue(ACTION_OUTCOME_UNKNOWN);
+            String reason = attempt.wasAttempted()
+                    ? "Browser action may have taken effect: " + attempt.action()
+                    : "The action processor reported an unknown outcome";
+            if (attempt.wasAttempted() && !attempt.action().equals(attempt.latestAction())) {
+                reason += "; last attempted action: " + attempt.latestAction();
+            }
+            status.setReason(reason);
             status.setStatus(CRASHED);
-            status.setReason("Browser action may have taken effect: " + attempt.action());
             System.err.println("Command " + command.hash() + " will not be automatically retried: "
                     + status.getReason());
             return;

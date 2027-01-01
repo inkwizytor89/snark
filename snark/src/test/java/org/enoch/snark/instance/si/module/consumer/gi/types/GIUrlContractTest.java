@@ -209,6 +209,30 @@ class GIUrlContractTest {
     }
 
     @Test
+    void anomalyFleetDispatchUsesAnomalyDestinationType() {
+        ColonyEntity colony = colony(12);
+        when(page.fleetSlots()).thenReturn("Fleet 2 / 10 Expedition 1 / 4");
+
+        url.openSendFleetView(colony, new Planet(4, 155, 15), Mission.ANOMALY);
+
+        var navigation = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(page).navigate(navigation.capture());
+        assertThat(URI.create(navigation.getValue()).getRawQuery().split("&"))
+                .containsExactlyInAnyOrder("page=ingame", "component=fleetdispatch", "cp=12",
+                        "galaxy=4", "system=155", "position=15", "type=4", "mission=14");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MISSIONS,missions", "SCANNER,scanner"})
+    void opensOrionTabForRequestedColony(GIUrl.OrionTab tab, String expectedTab) {
+        url.openOrion(colony(12), tab);
+        var navigation = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(page).navigate(navigation.capture());
+        assertThat(URI.create(navigation.getValue()).getRawQuery().split("&"))
+                .containsExactlyInAnyOrder("page=ingame", "component=orion", "cp=12", "tab=" + expectedTab);
+    }
+
+    @Test
     void openingResearchRefreshesResearchAndQueue() {
         PlayerEntity player = new PlayerEntity();
 

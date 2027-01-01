@@ -48,7 +48,7 @@ public class Core {
         cacheEntryRepository.setUnknownForSuffix(PROCESSING_SUFFIX);
     }
 
-    public void register(CommandDeque commandDeque) {
+    public synchronized void register(CommandDeque commandDeque) {
         this.commandDeque = commandDeque;
         WorkerLifecycle lifecycle = workerLifecycleProvider.getIfAvailable();
         if (lifecycle != null) {
@@ -68,6 +68,10 @@ public class Core {
             return;
         }
         System.err.println("Unexpected error: "+command);
+    }
+
+    public synchronized boolean pushIfIdle(AbstractCommand command) {
+        return commandDeque != null && commandDeque.pushIfIdle(command);
     }
 
     public ServerStatus status() {

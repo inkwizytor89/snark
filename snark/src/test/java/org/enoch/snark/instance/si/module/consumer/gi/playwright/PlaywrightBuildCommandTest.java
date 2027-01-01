@@ -75,7 +75,8 @@ class PlaywrightBuildCommandTest {
                 mock(OpenPageProcessor.class), mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class),
                 mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class), mock(RecallProcessor.class), mock(SendMessageToPlayerProcessor.class),
-                mock(UpdateFleetEventsProcessor.class), mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class));
+                mock(UpdateFleetEventsProcessor.class), mock(UpdateResearchProcessor.class), mock(FleetSendProcessor.class),
+                mock(UpdateAnomalyStatusProcessor.class), mock(PrepareAnomalyProcessor.class));
         ColonyEntity colony = new ColonyEntity();
         colony.cp = 11;
         BuildRequirements requirements = mock(BuildRequirements.class);

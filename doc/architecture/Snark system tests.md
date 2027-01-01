@@ -94,6 +94,10 @@ buffered command state and may require another iteration before producing
 fresh work. A test may use `JdbcTemplate` or SQL fixtures for larger setups.
 The browser-boundary test demonstrates passing a controlled `GIUrl`
 result to a real processor; it is separate from simulator consumption.
+`AnomalyThreadSystemTest` instead polls the real queue and runs the dispatcher
+with controlled browser interfaces, exercising durable H2 workflow transitions
+and coordinator reconstruction. Its simulated actions do not prove that the
+game accepted a discovery or fleet dispatch.
 
 ## Isolation and limitations
 

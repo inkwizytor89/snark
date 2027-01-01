@@ -138,6 +138,9 @@ public abstract class AbstractThread extends ExecutorImpl implements ThreadConfi
                         notification.put(message, details);
                         log.warn(notification.get(message));
                     }
+                    if (isLive) {
+                        SleepUtil.sleep(pause);
+                    }
                 }
             }
         } catch (RuntimeException | Error exception) {

@@ -11,6 +11,9 @@ All threads extend [`AbstractThread`](../../snark/src/main/java/org/enoch/snark/
 3. Pushes command batches to the core queue with a rate limit.
 4. Sleeps for the configured pause duration.
 
+If an iteration throws an exception, the thread records the failure and waits
+for the configured pause before trying another iteration.
+
 Thread types include:
 
 - `ConsumerThread` — pulls commands from the queue and dispatches to processors
@@ -24,6 +27,7 @@ Thread types include:
 - `DefineThread` — defines and scopes targets
 - `ExpeditionThread` — expedition command generation
 - `EventThread` — handles event processing
+- `AnomalyThread` — reads anomaly status, discovers and dispatches one mission, then requires manual reconciliation
 
 ## Thread configuration
 

@@ -61,6 +61,20 @@ class PlaywrightFleetActionsTest {
     }
 
     @Test
+    void verifiesSelectedShipInputValues() {
+        Locator ship = mock(Locator.class);
+        when(game.locator("input[name='transporterSmall']")).thenReturn(ship);
+        when(ship.isEnabled()).thenReturn(true, true, false);
+        when(ship.inputValue()).thenReturn("5", "3");
+        ShipsMap requested = ShipsMap.createSingle(Ship.transporterSmall, 5L);
+
+        assertThat(fleets.hasSelectedShips(requested)).isTrue();
+        assertThat(fleets.hasSelectedShips(requested)).isFalse();
+        assertThat(fleets.hasSelectedShips(requested)).isFalse();
+        assertThat(attempt.wasAttempted()).isFalse();
+    }
+
+    @Test
     void advancesFromFleetOneUsingItsHeaderOnly() {
         Locator header = mock(Locator.class);
         Locator continueButton = mock(Locator.class);
@@ -194,7 +208,8 @@ class PlaywrightFleetActionsTest {
                 mock(GalaxyAnalyzeProcessor.class), mock(LoadColoniesProcessor.class), mock(EmpireProcessor.class),
                 mock(ReadMessageProcessor.class),
                 mock(RecallProcessor.class), mock(SendMessageToPlayerProcessor.class),
-                mock(UpdateFleetEventsProcessor.class), mock(UpdateResearchProcessor.class), processor);
+                mock(UpdateFleetEventsProcessor.class), mock(UpdateResearchProcessor.class), processor,
+                mock(UpdateAnomalyStatusProcessor.class), mock(PrepareAnomalyProcessor.class));
         FleetSendCommand command = new FleetSendCommand();
         CommandDeque queue = new CommandDeque();
 

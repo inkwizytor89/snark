@@ -9,4 +9,5 @@ public interface BrowserActionSession extends BrowserReadSession {
     FleetActions fleets();
     FleetRecall recalls();
     GalaxyOperations galaxy();
+    AnomalyActions anomalyActions();
 }

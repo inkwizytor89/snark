@@ -28,8 +28,8 @@ class ThreadTypeTest {
     }
 
     @Test
-    void includesAnomalyAsAnAvailableThreadWithoutAdditionalConfiguration() {
+    void includesAnomalyAsAnAvailableThreadWithConfiguration() {
         assertTrue(ThreadType.availableTypes().contains(AnomalyDefinition.THREAD_TYPE));
-        assertEquals(0, AnomalyDefinition.threadDefinition().getConfigs().size());
+        assertEquals(2, AnomalyDefinition.threadDefinition().getConfigs().size());
     }
 }

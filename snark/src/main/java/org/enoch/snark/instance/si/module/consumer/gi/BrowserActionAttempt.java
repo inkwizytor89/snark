@@ -4,6 +4,7 @@ import java.util.Objects;
 
 public final class BrowserActionAttempt {
     private String action;
+    private String latestAction;
 
     public void mark(String action) {
         Objects.requireNonNull(action, "action");
@@ -13,6 +14,7 @@ public final class BrowserActionAttempt {
         if (this.action == null) {
             this.action = action;
         }
+        latestAction = action;
     }
 
     public boolean wasAttempted() {
@@ -21,5 +23,9 @@ public final class BrowserActionAttempt {
 
     public String action() {
         return action;
+    }
+
+    public String latestAction() {
+        return latestAction;
     }
 }
